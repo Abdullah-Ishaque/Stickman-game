@@ -254,6 +254,20 @@ export class Skeleton {
       hiltSet(this.sword, 0.24, 0.2);
     }
     this.bones.rHand.add(this.sword);
+    // ENCHANTED BLADE aura: a soft glowing sheath around the blade (hidden until used)
+    const auraLen = weapon === 'spear' ? 0.5 : L, auraZ = weapon === 'spear' ? L - 0.25 : hiltZ + L / 2;
+    this.auraMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const auraGeo = new THREE.CapsuleGeometry(weapon === 'greatsword' ? 0.075 : 0.055, auraLen, 4, 10).rotateX(Math.PI / 2);
+    this.aura = new THREE.Mesh(auraGeo, this.auraMat);
+    this.aura.position.z = auraZ;
+    this.aura.visible = false;
+    this.sword.add(this.aura);
+    if (this.offhand) {
+      this.aura2 = new THREE.Mesh(auraGeo, this.auraMat);
+      this.aura2.position.z = 0.1 + L / 2;
+      this.aura2.visible = false;
+      this.offhand.add(this.aura2);
+    }
     this.swordTipLocal = new THREE.Vector3(0, 0, hiltZ + (weapon === 'spear' ? L - hiltZ : L));
     this.swordHiltLocal = new THREE.Vector3(0, 0, hiltZ);
   }

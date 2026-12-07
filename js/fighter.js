@@ -1124,7 +1124,16 @@ export class Fighter {
     const enchanted = this.enchantTime > 0;
     const elemColor = CONFIG.SPELLS[this.spell].color;
     let glow = 0.06, glowColor = this.color;
-    if (enchanted) { glow = 0.9 + 0.3 * Math.sin(performance.now() / 90); glowColor = elemColor; }
+    if (enchanted) { glow = 2.4 + 0.8 * Math.sin(performance.now() / 90); glowColor = elemColor; }
+    // the aura flickers like a flame and fades out in the last second
+    const auraK = enchanted ? Math.min(1, this.enchantTime) * (0.55 + 0.25 * Math.sin(performance.now() / 55) + 0.1 * Math.random()) : 0;
+    this.skel.aura.visible = auraK > 0.01;
+    if (this.skel.aura2) this.skel.aura2.visible = auraK > 0.01;
+    if (auraK > 0.01) {
+      this.skel.auraMat.color.set(elemColor);
+      this.skel.auraMat.opacity = auraK;
+      this.skel.aura.scale.set(1 + 0.25 * Math.sin(performance.now() / 70), 1 + 0.25 * Math.cos(performance.now() / 80), 1);
+    }
     if (lv || swingLv >= 2) {
       const L = Math.max(lv, swingLv);
       glow = Math.max(glow, L === 3 ? 2.2 + Math.sin(performance.now() / 40) * 0.6 : L === 2 ? 1.2 : 0.5);
@@ -1188,9 +1197,16 @@ export class Fighter {
         fx.emit(sp.particle, this.pos.x + (Math.random() - 0.5) * 0.9, 0.2 + Math.random() * 1.7, this.pos.z + (Math.random() - 0.5) * 0.9, 1, 0.1, { x: 0, y: 1.2, z: 0 });
       }
       // Enchanted Blade: element particles stream off the blade
-      if (enchanted && Math.random() < dt * 40) {
-        const k = Math.random();
-        fx.emit(sp.particle, seg.hilt.x + (seg.tip.x - seg.hilt.x) * k, seg.hilt.y + (seg.tip.y - seg.hilt.y) * k, seg.hilt.z + (seg.tip.z - seg.hilt.z) * k, 1, 0.05);
+      if (enchanted) {
+        const n = Math.floor(dt * 90 + Math.random());
+        for (let i = 0; i < n; i++) {
+          const k = Math.random();
+          fx.emit(sp.particle, seg.hilt.x + (seg.tip.x - seg.hilt.x) * k, seg.hilt.y + (seg.tip.y - seg.hilt.y) * k, seg.hilt.z + (seg.tip.z - seg.hilt.z) * k, 1, 0.06);
+        }
+        if (this.offCur && Math.random() < dt * 40) {
+          const k = Math.random(), o = this.offCur;
+          fx.emit(sp.particle, o.hilt.x + (o.tip.x - o.hilt.x) * k, o.hilt.y + (o.tip.y - o.hilt.y) * k, o.hilt.z + (o.tip.z - o.hilt.z) * k, 1, 0.06);
+        }
       }
       if (lv === 3 && Math.random() < dt * 30) fx.emit('ember', seg.tip.x, seg.tip.y, seg.tip.z, 1, 0.1);
       if (this.healTime > 0 && Math.random() < dt * 30) {

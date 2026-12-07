@@ -245,7 +245,10 @@ export function meleeHit(game, attacker, target, point) {
     knockback: launch || reaction !== 'flinch' ? 0 : def.knockback,
     reaction,
   });
-  if (attacker.enchantTime > 0 && target.alive) enchantEffect(game, attacker, target, dmg);
+  if (attacker.enchantTime > 0) {
+    game.fx('enchantHit', { id: target.id, by: attacker.id, spell: attacker.spell, x: point.x, y: point.y, z: point.z });
+    if (target.alive) enchantEffect(game, attacker, target, dmg);
+  }
   // HIT-STOP grows with damage; both fighters freeze, the victim vibrates
   const stop = Math.max(CONFIG.HIT_STOPS[def.hitStop] ?? CONFIG.HIT_STOP, hitStopFor(dmg)) + (counter ? CONFIG.COUNTER.hitStop : 0);
   game.hitStop(Math.min(CONFIG.HIT_STOP_MAX, stop));

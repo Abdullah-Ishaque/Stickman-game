@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { CONFIG, SPELL_KEYS, WEAPON_KEYS, ARENA_KEYS } from './config.js';
 import { audio } from './audio.js';
+import { keyName } from './input.js';
+const keyLabel = (codes) => keyName(codes?.[0]);
 
 const $ = (id) => document.getElementById(id);
 
@@ -305,6 +307,14 @@ export class UI {
       $('spell-slot').classList.toggle('nomana', lf.mana < s.mana);
       $('spell-slot').classList.toggle('active', lf.state === 'cast');
       $('spell-slot').classList.toggle('ready', lf.cooldown <= 0 && lf.mana >= s.mana);
+      // Enchanted Blade: key hint, mana check, time left
+      const E = CONFIG.ENCHANT, es = $('enchant-slot');
+      es.classList.toggle('active', lf.enchantTime > 0);
+      es.classList.toggle('nomana', lf.enchantTime <= 0 && lf.mana < E.mana);
+      $('enchant-fill').style.height = (lf.enchantTime / E.time) * 100 + '%';
+      $('enchant-fill').style.background = '#' + s.color.toString(16).padStart(6, '0');
+      $('enchant-text').textContent = lf.enchantTime > 0 ? Math.ceil(lf.enchantTime) + 's' : E.mana + ' MP';
+      $('enchant-key').textContent = keyLabel(game.input.bindings.enchant);
       // heavy attack charge meter
       const charge = game.input.heavyCharge();
       const ch = $('charge');

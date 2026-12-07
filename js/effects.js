@@ -716,6 +716,17 @@ export function handleFx(game, name, d) {
       game.ui?.popup(f, 'ENCHANTED BLADE', '#ffcc66');
       break;
     }
+    case 'enchantHit': {
+      const kind = SPELL_PARTICLE[d.spell] ?? 'spark';
+      const color = { fireball: 0xff7722, ice: 0x88ddff, lightning: 0xaabbff, wind: 0x66ffcc, earth: 0xc8a060, shadow: 0x9955ff, heal: 0x66ff99, gravity: 0xaa44ff, shield: 0x66ccff }[d.spell] ?? 0xffffff;
+      fx.emit(kind, d.x, d.y, d.z, 30, 0.35);
+      fx.burstLines(d.x, d.y, d.z, color, 12, 1.1);
+      fx.ring(d.x, d.y, d.z, color, 1.2, 0.25, true);
+      fx.flash(d.x, d.y, d.z, color, 25, 0.15);
+      if (d.spell === 'lightning') { const a = new THREE.Vector3(d.x, d.y, d.z); fx.arc(a, a.clone().add(new THREE.Vector3(0, 1.2, 0)), { color, width: 0.03, life: 0.15, rounds: 3, branches: false }); }
+      game.ui?.popup(f, { fireball: 'BURN', ice: 'CHILL', lightning: 'SHOCK', wind: 'GUST', earth: 'CRUSH', shadow: 'DRAIN', heal: 'DRAIN', gravity: 'PULL', shield: '+SHIELD' }[d.spell] ?? '', '#' + color.toString(16).padStart(6, '0'));
+      break;
+    }
     case 'counter':
       game.ui?.popup(f, 'COUNTER!', '#ffcc44', true);
       if (involvesMe) game.shake(0.2);
