@@ -30,7 +30,17 @@ The browser won't load JavaScript modules from `file://`, so you need a small lo
 | 🔱 Spear | ×1.08 slower | ×0.92 | 1.75 m | Longest reach |
 | 🔪 Twin Daggers | ×0.72 (fastest) | ×0.62 | 0.6 m | Cheap on stamina, built for long combos |
 
-Kicks don't change with the weapon. All the numbers are in `CONFIG.WEAPONS` in [`js/config.js`](js/config.js).
+Every weapon also has its **own moveset** (the same buttons do different moves):
+
+| Weapon | Combo (click ×n) | Heavy | Special moves |
+|---|---|---|---|
+| 🗡️ Katana | Light, Light, **Cross Slash** (2 hits) | **Iaido Quick-Draw**: sheathe, then dash through with a lightning-fast cut | All the standard techniques |
+| ⚔️ Greatsword | Rending Cut, Backhand Sweep, Skull Splitter | **Earthbreaker**: overhead smash that cracks the floor | **Armor**: its attacks can't be interrupted (you only flinch). A/D + click = Cyclone (2 hits) |
+| 🔱 Spear | Quick Jab, Twin Jab, Low Sweep | **Impaler** lunge | W + click = Dragon Lunge, S + click = **Pole Vault Kick** (launcher), A/D + click = Whirling Staff |
+| 🔪 Twin Daggers | **5 hits**, alternating hands; the left dagger hits too | **Thousand Cuts** (4 hits, both blades) | S + click = **Backflip Slash** (launcher) |
+
+The greatsword and spear are held with **both hands**: arm IK puts the left hand on the grip or shaft.
+Kicks don't change with the weapon. The numbers are in `CONFIG.ATTACKS`, `CONFIG.WEAPONS` and `CONFIG.WEAPON_MOVES` in [`js/config.js`](js/config.js).
 
 ## Arenas & hazards
 
@@ -43,6 +53,20 @@ Kicks don't change with the weapon. All the numbers are in `CONFIG.WEAPONS` in [
 
 ## Combat details
 
+- **Air combos:** a launcher (Rising Slash, Pole Vault Kick, Backflip Slash, the Launcher branch, Spinning Heel Kick) knocks the enemy into the air.
+  Attack again and you leap after them: **Air Slash → Air Slash → Meteor Slam** (heavy), which smashes them into the floor for extra damage.
+  Each air hit keeps them up a little less, so juggles end on their own.
+- **Jump** (Z): attack in the air for a **Plunging Strike** that cracks the floor.
+- **Downward Stab:** attack an enemy lying on the floor (once per knockdown).
+- **Riposte:** attack right after a successful parry for an instant counter-thrust.
+- **Charged heavy:** hold attack longer. Level 2 (0.8 s) does ×1.35 damage. Level 3 (1.5 s) does ×1.8, can't be blocked, breaks guards, and makes the blade glow red. The charge bar shows the levels.
+- **Enchanted Blade** (B, 30 mana, 8 s): coat your sword in your magic element. Fire burns, ice chills, lightning stuns, wind pushes away, stone hits harder,
+  shadow and healing light steal life, gravity pulls the enemy in, and the arcane barrier gives you a little shield per hit.
+- **Combo branches** (from the 2nd hit of a combo): **E** = Spinning Heel Kick (launcher), **W + click** = Piercing Finale (huge knockback, great for wall slams),
+  **S + click** = Launcher (into an air combo), **G** = cancel into a grab. Combos can now continue from the second half of a swing, so they flow faster.
+- **Better swings:** every swing passes through a middle pose with the arm reaching out, so the blade travels in an arc. The body leans into the hit,
+  and the blade trail gets wider and brighter at its fastest point.
+- **Hit reactions** depend on the attack: overhead blows make you crumple, thrusts fold you over, low hits buckle your legs, big side hits spin you around.
 - **Combo damage scaling:** from the 3rd hit of a combo, each hit does 10% less, down to 50%. The combo counter shows the current percentage.
 - **Counter hits:** hit someone while they wind up their own attack for ×1.25 damage and a longer freeze.
 - **Hit-stop grows with damage** (Smash Bros' formula, scaled down), and the victim vibrates during the freeze.
@@ -101,6 +125,8 @@ Plug in an Xbox or PlayStation controller and press any button. No setup needed.
 | B / ○ | Kick |
 | RB / R1 | Grab |
 | LT / L2 | Sprint |
+| L3 (press left stick) | Jump |
+| D-pad ↓ | Enchanted Blade |
 | RT / R2 | Super move |
 | D-pad ↑ | Taunt |
 | D-pad ← → / R3 | Switch target |
@@ -128,6 +154,9 @@ The menus work with the D-pad and A / ✕ too.
 | Space | Dodge roll |
 | Q (or R/F) | Cast **your** magic power. Each stickman has only one. |
 | E | Push Kick (guard breaker) · **S+E** Leg Sweep (unblockable) · **W+E** Flying Kick |
+| Z | Jump (attack in the air = Plunging Strike) |
+| B | Enchanted Blade |
+| Hold Left longer | Charged heavy (Lv 2 / Lv 3) |
 | G | Grab & throw (beats blocking) |
 | X | Taunt (fills super meter) |
 | V | **Super Move** when the SP meter is full (the first thrust must connect) |
