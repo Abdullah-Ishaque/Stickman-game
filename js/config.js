@@ -96,6 +96,8 @@ export const CONFIG = {
     br_rise:  { own: true, name: 'Launcher',       startup: 0.22, active: 0.14, recovery: 0.50, damage: 10, stamina: 14, knockback: 0,   rootMotion: 0.3, hitReact: 0.40, hitStop: 'heavy', launcher: true, poseAs: 'rising' },
     down_stab:{ own: true, name: 'Downward Stab',  startup: 0.20, active: 0.12, recovery: 0.45, damage: 9,  stamina: 10, knockback: 0,   rootMotion: 0.3, hitReact: 0.30, hitStop: 'heavy', otg: true },
     jump_slash:{ own: true, name: 'Plunging Strike', startup: 0.12, active: 0.20, recovery: 0.35, damage: 12, stamina: 12, knockback: 0.8, rootMotion: 0.6, hitReact: 0.45, hitStop: 'heavy', hitType: 'overhead', slam: true },
+    // Enchanted Blade only: a slash that launches a crescent wave (see BLADE_WAVE)
+    blade_wave: { own: true, name: 'Blade Wave', startup: 0.16, active: 0.10, recovery: 0.32, damage: 0, stamina: 8, knockback: 0, rootMotion: 0.2, hitReact: 0.3, hitStop: 'light', wave: true, poseAs: 'light2' },
     air1:     { own: true, name: 'Air Slash',      startup: 0.10, active: 0.12, recovery: 0.22, damage: 6,  stamina: 6,  knockback: 0,   rootMotion: 0.4, hitReact: 0.3, hitStop: 'light', air: true, poseAs: 'light1' },
     air2:     { own: true, name: 'Air Slash 2',    startup: 0.10, active: 0.12, recovery: 0.22, damage: 6,  stamina: 6,  knockback: 0,   rootMotion: 0.4, hitReact: 0.3, hitStop: 'light', air: true, poseAs: 'light2' },
     air_slam: { own: true, name: 'Meteor Slam',    startup: 0.16, active: 0.14, recovery: 0.40, damage: 10, stamina: 10, knockback: 0,   rootMotion: 0.3, hitReact: 0.4, hitStop: 'finisher', air: true, slam: true, hitType: 'overhead', poseAs: 'cleave' },
@@ -118,6 +120,10 @@ export const CONFIG = {
   RIPOSTE_WINDOW: 0.8,                     // after a parry, attack within this time = Riposte
   // ENCHANTED BLADE: coat your sword in your magic element
   ENCHANT: { mana: 30, time: 8, castTime: 0.5 },
+  // BLADE WAVE: while enchanted, press Enchant again to fling a crescent slash.
+  // It flies straight, passes THROUGH enemies (hits each once), carries your
+  // element's on-hit effect, and costs a slice of the enchant time.
+  BLADE_WAVE: { speed: 22, damage: 9, radius: 0.6, lifetime: 0.55, blockFactor: 0.35, enchantCost: 2, minEnchant: 1 },
   HEAVY_HOLD_TIME: 0.25,    // hold left mouse longer than this -> heavy attack on release (see HEAVY_LEVELS)
   INPUT_BUFFER: 0.3,        // a button pressed slightly too early is remembered this long
   HIT_STOP: 0.06,           // default freeze on a hit ("impact" feel)

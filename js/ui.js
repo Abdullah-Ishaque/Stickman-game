@@ -313,7 +313,7 @@ export class UI {
       es.classList.toggle('nomana', lf.enchantTime <= 0 && lf.mana < E.mana);
       $('enchant-fill').style.height = (lf.enchantTime / E.time) * 100 + '%';
       $('enchant-fill').style.background = '#' + s.color.toString(16).padStart(6, '0');
-      $('enchant-text').textContent = lf.enchantTime > 0 ? Math.ceil(lf.enchantTime) + 's' : E.mana + ' MP';
+      $('enchant-text').textContent = lf.enchantTime > 0 ? Math.ceil(lf.enchantTime) + 's · wave' : E.mana + ' MP';
       $('enchant-key').textContent = keyLabel(game.input.bindings.enchant);
       // heavy attack charge meter
       const charge = game.input.heavyCharge();

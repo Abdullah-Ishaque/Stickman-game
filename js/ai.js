@@ -94,6 +94,10 @@ export class AIController {
     if (this.wantTaunt && f.canAct) { input.taunt = true; this.wantTaunt = false; return input; }
     // just parried something: strike back with a RIPOSTE
     if ((game.time ?? 0) < f.riposteUntil && f.canAct && dist < 2.6) { input.light = true; input.technique = 'light1'; return input; }
+    // enchanted blade + enemy at range: fling a Blade Wave
+    if (f.canAct && f.enchantTime > CONFIG.BLADE_WAVE.enchantCost + 0.5 && dist > 3.5 && dist < 11 && Math.random() < 0.025 + 0.02 * this.diff.aggression) {
+      input.enchant = true; return input;
+    }
     // coat the blade in magic now and then
     if (f.canAct && f.enchantTime <= 0 && f.mana >= 70 && dist < 6 && Math.random() < 0.004 * this.diff.castChance) {
       input.enchant = true; return input;

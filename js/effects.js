@@ -727,6 +727,10 @@ export function handleFx(game, name, d) {
       game.ui?.popup(f, { fireball: 'BURN', ice: 'CHILL', lightning: 'SHOCK', wind: 'GUST', earth: 'CRUSH', shadow: 'DRAIN', heal: 'DRAIN', gravity: 'PULL', shield: '+SHIELD' }[d.spell] ?? '', '#' + color.toString(16).padStart(6, '0'));
       break;
     }
+    case 'waveBreak':
+      fx.emit('spark', d.x, d.y, d.z, 16, 0.3);
+      fx.burstLines(d.x, d.y, d.z, 0xffffff, 8, 0.8);
+      break;
     case 'counter':
       game.ui?.popup(f, 'COUNTER!', '#ffcc44', true);
       if (involvesMe) game.shake(0.2);

@@ -26,7 +26,7 @@ import { collideWithWorld } from './arena.js';
 import { SwordTrail } from './effects.js';
 import { dealDamage, stun, startThrow } from './combat.js';
 import { Ribbon } from './cloth.js';
-import { castSpell, beginCast } from './magic.js';
+import { castSpell, beginCast, spawnWave } from './magic.js';
 import { Skeleton } from './skeleton.js';
 import { Animator } from './animator.js';
 import { CLIPS } from './animations.js';
@@ -483,7 +483,11 @@ export class Fighter {
     if (a === 'enchant') {
       const E = CONFIG.ENCHANT;
       if (this.mana < E.mana) { game.fx('popup', { id: this.id, text: 'No mana', color: '#66aaff', small: true, onlyOwner: true }); return false; }
-      if (this.enchantTime > 0) return false;
+      if (this.enchantTime > 0) {
+        // already enchanted: fling a BLADE WAVE instead
+        if (this.enchantTime < CONFIG.BLADE_WAVE.minEnchant) return false;
+        return this.startAttack('blade_wave', game);
+      }
       this.setState('enchant');
       game.fx('sound', { name: 'charge', x: this.pos.x, z: this.pos.z });
       return true;
@@ -911,6 +915,12 @@ export class Fighter {
         if (isHost) { const f = this.forward(); game.fx('shock', { x: this.pos.x + f.x * 1.6, z: this.pos.z + f.z * 1.6 }); }
         break;
       case 'iaiFlash': if (isHost) game.fx('iai', { id: this.id }); break;
+      case 'spawnWave':
+        if (isHost && this.state === 'attack' && this.attack === 'blade_wave' && this.enchantTime > 0) {
+          this.enchantTime = Math.max(0.05, this.enchantTime - CONFIG.BLADE_WAVE.enchantCost);
+          spawnWave(game, this);
+        }
+        break;
       case 'enchant':
         if (isHost && this.state === 'enchant' && this.enchantTime <= 0 && this.mana >= CONFIG.ENCHANT.mana) {
           this.mana -= CONFIG.ENCHANT.mana;

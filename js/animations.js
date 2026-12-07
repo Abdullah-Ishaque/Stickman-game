@@ -362,6 +362,7 @@ function attackClip(name) {
   if (['heavy', 'light3', 'thrust', 'cleave', 'dash'].includes(base) || d.armor || d.iai) events.push({ t: s * 0.55, name: 'leadStep' });
   if (d.shock) events.push({ t: s + a * 0.85, name: 'groundShock' });
   if (d.iai) events.push({ t: s, name: 'iaiFlash' });
+  if (d.wave) events.push({ t: s, name: 'spawnWave' });
   const spin = base === 'spin' || name.endsWith('spin') || name === 'sp_twirl';
   add(clip(name, [
     [0, S.stance],

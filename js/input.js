@@ -21,9 +21,9 @@ import { CONFIG } from './config.js';
 // action -> list of key codes (the first one is shown in menus)
 export const DEFAULT_BINDINGS = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
-  sprint: ['ShiftLeft', 'ShiftRight'], dodge: ['Space'], cast: ['KeyQ', 'KeyR', 'KeyF'],
+  sprint: ['ShiftLeft', 'ShiftRight'], dodge: ['ControlLeft', 'ControlRight'], cast: ['KeyQ', 'KeyR', 'KeyF'],
   kick: ['KeyE'], grab: ['KeyG'], taunt: ['KeyX'], super: ['KeyV'],
-  switchTarget: ['Tab'], toggleLock: ['KeyC', 'KeyT'], jump: ['KeyZ'], enchant: ['KeyB'],
+  switchTarget: ['Tab'], toggleLock: ['KeyC', 'KeyT'], jump: ['Space'], enchant: ['KeyB'],
 };
 export const ACTION_LABELS = {
   forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right',
@@ -87,6 +87,10 @@ export class InputManager {
       if (this.rebinding) return;  // Settings screen is listening
       if (!this.enabled) return;
       if (e.code === 'Tab' || e.code === 'Space') e.preventDefault(); // stop the browser using these keys
+      // Ctrl is the dodge key: stop Ctrl+S / Ctrl+D / Ctrl+F… from opening browser
+      // dialogs mid-fight. (Ctrl+W can't be blocked by a web page — see the
+      // "Leave the fight?" guard in main.js and keyboard lock in fullscreen.)
+      if (e.ctrlKey && !e.code.startsWith('Control')) e.preventDefault();
       if (!this.keys.has(e.code)) {
         this.pressed.add(e.code);
         this.onKey?.(e.code);
@@ -306,15 +310,29 @@ export class InputManager {
   }
 }
 
+const BINDINGS_VERSION = 2;   // v2: dodge moved to Ctrl, jump to Space
 function loadBindings() {
   try {
     const saved = JSON.parse(localStorage.getItem('stick.bindings') || '{}');
     const b = structuredClone(DEFAULT_BINDINGS);
+    // older saves: forget the old default dodge/jump keys so the new defaults apply
+    if ((saved.__v ?? 1) < BINDINGS_VERSION) {
+      if (JSON.stringify(saved.dodge) === '["Space"]') delete saved.dodge;
+      if (JSON.stringify(saved.jump) === '["KeyZ"]') delete saved.jump;
+    }
     for (const a in b) if (Array.isArray(saved[a]) && saved[a].length) b[a] = saved[a];
+    // a key can only do one thing: if two actions share one, the default owner keeps it
+    const owner = {};
+    for (const a in DEFAULT_BINDINGS) for (const c of DEFAULT_BINDINGS[a]) owner[c] = a;
+    for (const a in b) {
+      const dup = b[a].filter((c) => Object.keys(b).some((o) => o !== a && b[o].includes(c)) && owner[c] && owner[c] !== a);
+      if (dup.length) b[a] = b[a].filter((c) => !dup.includes(c));
+      if (!b[a].length) b[a] = DEFAULT_BINDINGS[a].filter((c) => !Object.keys(b).some((o) => o !== a && b[o].includes(c)));
+    }
     return b;
   } catch { return structuredClone(DEFAULT_BINDINGS); }
 }
-function saveBindings(b) { localStorage.setItem('stick.bindings', JSON.stringify(b)); }
+function saveBindings(b) { localStorage.setItem('stick.bindings', JSON.stringify({ ...b, __v: BINDINGS_VERSION })); }
 
 // An input object where nothing is pressed (used during countdowns etc.).
 export function emptyInput(aimYaw = 0) {

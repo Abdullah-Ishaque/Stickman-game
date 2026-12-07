@@ -11,7 +11,7 @@
 // Everything uses POINTER EVENTS, which work for fingers AND the mouse, and
 // each finger is tracked separately by its pointerId (so you can move and
 // attack at the same time). The buttons simply feed the same InputManager the
-// keyboard uses — e.g. the Dodge button "presses" Space.
+// keyboard uses — e.g. the Kick button "presses" E.
 // =============================================================================
 import { CONFIG } from './config.js';
 
@@ -22,7 +22,7 @@ export const IS_TOUCH = (window.matchMedia?.('(pointer: coarse)').matches ?? fal
 const BUTTONS = [
   ['attack', '⚔', 'hold'],    // tap = light, hold = heavy (like the mouse)
   ['block', '🛡', 'hold'],
-  ['dodge', '⤴', 'Space'],
+  ['dodge', '⤴', 'edge:dodge'],
   ['magic', '✦', 'KeyQ'],
   ['kick', '🦶', 'KeyE'],
   ['grab', '✊', 'KeyG'],
@@ -110,7 +110,7 @@ export class TouchControls {
     if (action === 'pause') { this.onPause?.(); return; }
     if (action === 'finisher') { inp.pendingFinisher = true; inp.pendingLight = true; return; }
     if (action.startsWith('edge:')) { inp.pad.edges.add(action.slice(5)); return; }
-    inp.pressed.add(action);                  // e.g. 'Space' = dodge
+    inp.pressed.add(action);                  // e.g. 'KeyE' = kick
   }
 
   stickDown(e) {

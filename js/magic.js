@@ -21,7 +21,8 @@
 // =============================================================================
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { dealDamage, flinch, isFrontal, pushBack, stun, guardBreak, applyChill, knockdown } from './combat.js';
+import { dealDamage, flinch, isFrontal, pushBack, stun, guardBreak, applyChill, knockdown, enchantEffect } from './combat.js';
+import { SPELL_KEYS } from './config.js';
 import { collideWithWorld } from './arena.js';
 
 let nextMagicId = 1;
@@ -122,21 +123,38 @@ export function castSpell(game, f) {
   }
 }
 
-function newProjectile(game, kind, owner, pos, vel) {
+// =============================================================================
+// BLADE WAVE — the Enchanted Blade's ranged slash (a flying crescent)
+// =============================================================================
+export function spawnWave(game, f) {
+  const W = CONFIG.BLADE_WAVE;
+  const seg = f.skel.swordSegment();
+  const from = seg.hilt.clone().lerp(seg.tip, 0.6);
+  from.y = THREE.MathUtils.clamp(from.y, 0.8, 1.5);
+  const dir = aimFrom(f, from).setY(0).normalize();
+  const p = newProjectile(game, 'wave', f, from, dir.multiplyScalar(W.speed), f.spell);
+  p.hitSet = new Set();
+  p.age = 0;
+  game.fx('sound', { name: 'heavySwing', x: from.x, z: from.z });
+  game.fx('sound', { name: 'wind', x: from.x, z: from.z });
+}
+
+function newProjectile(game, kind, owner, pos, vel, element = null) {
   const def = specOf(kind);
   const p = {
     id: nextMagicId++, kind, owner, team: owner.team,
     pos: pos.clone(), vel, life: def.lifetime, target: owner.target,
     dir: vel.lengthSq() > 0 ? vel.clone().normalize() : owner.forward(),
   };
-  p.mesh = makeProjectileMesh(game.scene, kind);
+  p.element = element;
+  p.mesh = makeProjectileMesh(game.scene, kind, element);
   p.mesh.position.copy(p.pos);
   game.projectiles.push(p);
   return p;
 }
 
 const SPEC = { fireball: 'fireball', iceBlade: 'ice', bolt: 'lightning', quake: 'earth', gravity: 'gravity' };
-const specOf = (kind) => CONFIG.SPELLS[SPEC[kind]];
+const specOf = (kind) => kind === 'wave' ? CONFIG.BLADE_WAVE : CONFIG.SPELLS[SPEC[kind]];
 
 // ---------------------------------------------------------------- Healing Light
 function healFighter(f, amount, time) {
@@ -171,7 +189,7 @@ function removeProjectile(game, p, how) {
 }
 
 // What a projectile looks like when it disappears
-const IMPACT_FX = { fireball: 'explode', iceBlade: 'shatter', bolt: 'zap', quake: 'quakeHit', gravity: null };
+const IMPACT_FX = { fireball: 'explode', iceBlade: 'shatter', bolt: 'zap', quake: 'quakeHit', gravity: null, wave: 'waveBreak' };
 
 // =============================================================================
 // MESHES — built from simple shapes + additive "glow" materials
@@ -179,9 +197,26 @@ const IMPACT_FX = { fireball: 'explode', iceBlade: 'shatter', bolt: 'zap', quake
 const glow = (color, opacity = 0.7) => new THREE.MeshBasicMaterial({
   color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false });
 
-export function makeProjectileMesh(scene, kind) {
+export function makeProjectileMesh(scene, kind, element = null) {
   const g = new THREE.Group();
-  if (kind === 'fireball') {
+  if (kind === 'wave') {
+    // a flat crescent of light, its curve facing forward (+Z), in the element's color
+    const color = CONFIG.SPELLS[element]?.color ?? 0xffffff;
+    const arc = (r0, r1, mat) => {
+      const geo = new THREE.RingGeometry(r0, r1, 40, 1, -Math.PI / 2 - 0.85, 1.7);
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, 0, -1.0);
+      const m = new THREE.Mesh(geo, mat);
+      m.material.side = THREE.DoubleSide;
+      return m;
+    };
+    g.add(arc(0.9, 1.18, glow(color, 0.9)));
+    g.add(arc(1.0, 1.08, glow(0xffffff, 0.9)));
+    const tilt = arc(0.92, 1.14, glow(color, 0.45));
+    tilt.rotation.z = 0.25;
+    g.add(tilt);
+    g.scale.set(1.25, 1, 1);
+  } else if (kind === 'fireball') {
     // white-hot core, orange body, flickering red outer shell
     g.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffdd })));
     g.add(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 8), glow(0xff6a00, 0.65)));
@@ -311,6 +346,7 @@ export function updateMagic(game, dt) {
     // hit a fighter?
     for (const t of game.fighters) {
       if (t.team === p.team || !t.alive || t.invulnerable) continue;
+      if (p.hitSet?.has(t.id)) continue;           // a Blade Wave hits each enemy only once
       const c = t.capsule();
       const y = THREE.MathUtils.clamp(p.pos.y, c.a.y, c.b.y);
       const d = Math.hypot(p.pos.x - t.pos.x, p.pos.y - y, p.pos.z - t.pos.z);
@@ -421,6 +457,16 @@ function hitFighter(game, p, t) {
   }
 
   // ---- clean hit
+  if (p.kind === 'wave') {
+    // the crescent cuts THROUGH: it keeps flying after hitting someone
+    const color = CONFIG.SPELLS[p.element]?.color ?? 0xffffff;
+    game.fx('hit', { id: t.id, by: p.owner?.id, ...at, color, heavy: false });
+    dealDamage(game, t, def.damage, { source: p.owner, react: 0.3, knockback: 0.6, from: p.pos });
+    if (t.alive && p.owner && p.element === p.owner.spell) enchantEffect(game, p.owner, t, def.damage);
+    game.fx('enchantHit', { id: t.id, by: p.owner?.id, spell: p.element, ...at });
+    p.hitSet.add(t.id);
+    return;
+  }
   game.fx('hit', { id: t.id, by: p.owner?.id, ...at, color: def.color, heavy: p.kind !== 'iceBlade' });
   if (p.kind === 'fireball') {
     dealDamage(game, t, def.damage, { source: p.owner, react: 0.4, knockback: 0.8, from: p.pos });
@@ -509,6 +555,18 @@ export function updateMagicVisuals(game, dt) {
         line.geometry.attributes.position.needsUpdate = true;
       });
       if (dt > 0) fx.emit('electric', p.pos.x, p.pos.y, p.pos.z, 3, 0.4);
+    } else if (p.kind === 'wave') {
+      // the crescent widens as it flies and sheds sparks of its element
+      p.age = (p.age ?? 0) + dt;
+      p.mesh.scale.set(1.25 + p.age * 1.4, 1, 1 + p.age * 0.6);
+      if (dt > 0) {
+        const kind = { fireball: 'fire', ice: 'ice', lightning: 'electric', wind: 'wind', earth: 'dust', shadow: 'shadow', heal: 'heal', gravity: 'gravity', shield: 'arcane' }[p.element] ?? 'spark';
+        const side = new THREE.Vector3(-p.dir.z, 0, p.dir.x);
+        for (let i = 0; i < 3; i++) {
+          const k = (Math.random() - 0.5) * 2 * (1.1 + p.age);
+          fx.emit(kind, p.pos.x + side.x * k, p.pos.y, p.pos.z + side.z * k, 1, 0.1);
+        }
+      }
     } else if (p.kind === 'quake') {
       // spawn a rock spike every half meter along the path
       if (!p.lastSpike) p.lastSpike = p.pos.clone();
@@ -549,25 +607,26 @@ function rockSpike(game, x, z) {
 // =============================================================================
 // Network helpers — the host sends projectiles; guests mirror them.
 // =============================================================================
-const KIND_CODE = { fireball: 0, iceBlade: 1, bolt: 2, quake: 3, gravity: 4 };
-const CODE_KIND = ['fireball', 'iceBlade', 'bolt', 'quake', 'gravity'];
+const KIND_CODE = { fireball: 0, iceBlade: 1, bolt: 2, quake: 3, gravity: 4, wave: 5 };
+const CODE_KIND = ['fireball', 'iceBlade', 'bolt', 'quake', 'gravity', 'wave'];
 
 export function serializeMagic(game) {
   const r = (v) => Math.round(v * 100) / 100;
   return {
     p: game.projectiles.map((p) => [p.id, KIND_CODE[p.kind], r(p.pos.x), r(p.pos.y), r(p.pos.z),
-      r(p.dir.x), r(p.dir.y), r(p.dir.z), p.hover ? r(p.grow ?? 1) : p.well ? 2 : 1]),
+      r(p.dir.x), r(p.dir.y), r(p.dir.z), p.hover ? r(p.grow ?? 1) : p.well ? 2 : 1, SPELL_KEYS.indexOf(p.element)]),
   };
 }
 
 export function applyMagicNet(game, data) {
   const seen = new Set();
-  for (const [id, kc, x, y, z, dx, dy, dz, grow] of data.p) {
+  for (const [id, kc, x, y, z, dx, dy, dz, grow, el] of data.p) {
     seen.add(id);
     let p = game.projectiles.find((q) => q.id === id);
     if (!p) {
       const kind = CODE_KIND[kc];
-      p = { id, kind, pos: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(0, 0, 1), mesh: makeProjectileMesh(game.scene, kind) };
+      const element = el >= 0 ? SPELL_KEYS[el] : null;
+      p = { id, kind, element, pos: new THREE.Vector3(x, y, z), dir: new THREE.Vector3(0, 0, 1), mesh: makeProjectileMesh(game.scene, kind, element) };
       game.projectiles.push(p);
     }
     p.pos.set(x, y, z);

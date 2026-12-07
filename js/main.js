@@ -336,6 +336,21 @@ $('lobby-copy').onclick = () => {
 };
 $('lobby-leave').onclick = () => { net.leave(); ui.show('screen-online'); };
 
+// ================================================================ CTRL = DODGE safety
+// Ctrl+W closes the browser tab and a web page can't block it — risky when Ctrl
+// is the dodge key and W is "move forward". Two safety nets:
+//   1. during a fight the browser asks "Leave site?" before closing the tab
+//   2. in fullscreen (F11 or the Fullscreen button) the Keyboard Lock API keeps
+//      these keys for the game, so Ctrl+W doesn't reach the browser at all
+window.addEventListener('beforeunload', (e) => {
+  const fighting = game.phase !== 'menu' && game.phase !== 'matchEnd' && game.role !== 'replay';
+  if (fighting) { e.preventDefault(); e.returnValue = ''; }
+});
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) navigator.keyboard?.lock?.(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyT', 'KeyN', 'Space', 'Tab', 'ControlLeft', 'ControlRight']).catch(() => {});
+  else navigator.keyboard?.unlock?.();
+});
+
 // ================================================================ PAUSE (Esc)
 // Pressing Esc releases the mouse; we show the pause menu when that happens.
 let wasLocked = false;

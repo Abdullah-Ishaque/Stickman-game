@@ -33,12 +33,12 @@ export function moveList(weapon) {
     [null, '2+ hits, then E', 'br_heel'], [null, '2+ hits, then W + click', 'br_pierce'], [null, '2+ hits, then S + click', 'br_rise'],
     ['— Air & ground —', '', null],
     [null, 'Click near a launched enemy', 'air1'], [null, 'Click again', 'air2'], [null, 'Hold + release in the air', 'air_slam'],
-    [null, 'Click near a downed enemy', 'down_stab'], [null, 'Z (jump), then click', 'jump_slash'],
+    [null, 'Click near a downed enemy', 'down_stab'], [null, 'Space (jump), then click', 'jump_slash'],
     [null, 'Click right after a parry', 'riposte'],
     ['— Kicks & other —', '', null],
     [null, 'E', 'kick'], [null, 'S + E', 'sweep'], [null, 'W + E', 'flykick'],
-    ['Enchanted Blade', 'B (30 mana, 8 s)', null], ['Grab & throw', 'G', null], ['Parry', 'Tap right click', null],
-    ['Dodge roll', 'Space', null], ['Jump', 'Z', null], ['Magic', 'Q', null], ['Super move', 'V (full meter)', null], ['Finisher', 'S W S + click', null],
+    ['Enchanted Blade', 'B (30 mana, 8 s)', null], [null, 'B again while enchanted (−2 s)', 'blade_wave'], ['Grab & throw', 'G', null], ['Parry', 'Tap right click', null],
+    ['Dodge roll', 'Ctrl', null], ['Jump', 'Space', null], ['Magic', 'Q', null], ['Super move', 'V (full meter)', null], ['Finisher', 'S W S + click', null],
   ].map(([name, input, atk]) => [name ?? CONFIG.ATTACKS[atk]?.name ?? atk, input, atk]);
 }
 

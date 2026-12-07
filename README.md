@@ -56,7 +56,7 @@ Kicks don't change with the weapon. The numbers are in `CONFIG.ATTACKS`, `CONFIG
 - **Air combos:** a launcher (Rising Slash, Pole Vault Kick, Backflip Slash, the Launcher branch, Spinning Heel Kick) knocks the enemy into the air.
   Attack again and you leap after them: **Air Slash → Air Slash → Meteor Slam** (heavy), which smashes them into the floor for extra damage.
   Each air hit keeps them up a little less, so juggles end on their own.
-- **Jump** (Z): attack in the air for a **Plunging Strike** that cracks the floor.
+- **Jump** (Space): attack in the air for a **Plunging Strike** that cracks the floor.
 - **Downward Stab:** attack an enemy lying on the floor (once per knockdown).
 - **Riposte:** attack right after a successful parry for an instant counter-thrust.
 - **Charged heavy:** hold attack longer. Level 2 (0.8 s) does ×1.35 damage. Level 3 (1.5 s) does ×1.8, can't be blocked, breaks guards, and makes the blade glow red. The charge bar shows the levels.
@@ -151,10 +151,10 @@ The menus work with the D-pad and A / ✕ too.
 | Hold + release Left | Heavy attack |
 | Hold Right | Block |
 | Tap Right just before a hit | **Parry**: stuns the attacker, and your next hit does ×1.5 |
-| Space | Dodge roll |
+| Ctrl | Dodge roll |
 | Q (or R/F) | Cast **your** magic power. Each stickman has only one. |
 | E | Push Kick (guard breaker) · **S+E** Leg Sweep (unblockable) · **W+E** Flying Kick |
-| Z | Jump (attack in the air = Plunging Strike) |
+| Space | Jump (attack in the air = Plunging Strike) |
 | B | Enchanted Blade |
 | Hold Left longer | Charged heavy (Lv 2 / Lv 3) |
 | G | Grab & throw (beats blocking) |

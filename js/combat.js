@@ -61,6 +61,7 @@ export function updateSwordHits(game) {
     if (game.cinematicLock && !game.cinematicLock.has(a)) continue;
     // kicks hit with the foot (knee -> toe), everything else with the blade
     const def = a.atk();
+    if (def?.wave) continue;            // the Blade Wave hits with its projectile, not the sword
     const limb = a.state === 'attack' && def?.limb;
     // which blades can hit: a foot (kicks), the off-hand dagger, both daggers, or the sword
     const segs = limb ? [[a.limbPrev, a.limbCur]]
@@ -397,7 +398,7 @@ export function juggle(game, target, from = null) {
 }
 
 // ENCHANTED BLADE: what your magic element adds to each clean sword hit
-function enchantEffect(game, a, t, dmg) {
+export function enchantEffect(game, a, t, dmg) {
   switch (a.spell) {
     case 'fireball': t.burnTime = Math.max(t.burnTime, 2); t.burnSource = a; break;
     case 'ice': applyChill(game, t); break;
