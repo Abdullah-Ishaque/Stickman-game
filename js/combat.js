@@ -62,8 +62,12 @@ export function updateSwordHits(game) {
     // kicks hit with the foot (knee -> toe), everything else with the blade
     const def = a.atk();
     const limb = a.state === 'attack' && def?.limb;
-    const prev = limb ? a.limbPrev : a.swordPrev, cur = limb ? a.limbCur : a.swordCur;
-    if (!prev || !cur) continue;
+    // which blades can hit: a foot (kicks), the off-hand dagger, both daggers, or the sword
+    const segs = limb ? [[a.limbPrev, a.limbCur]]
+      : def?.blade === 'left' && a.offCur ? [[a.offPrev, a.offCur]]
+      : def?.blade === 'both' && a.offCur ? [[a.swordPrev, a.swordCur], [a.offPrev, a.offCur]]
+      : [[a.swordPrev, a.swordCur]];
+    if (!segs[0][0] || !segs[0][1]) continue;
     if (!limb) checkClash(game, a);
     if (!a.hitbox) continue; // a clash just stopped this swing
     for (const t of game.fighters) {
@@ -75,12 +79,14 @@ export function updateSwordHits(game) {
       // The blade moved since last frame; test a few in-between positions so a
       // fast swing can't "skip over" a body.
       let hitPoint = null;
-      for (let i = 0; i <= 4 && !hitPoint; i++) {
-        const k = i / 4;
-        const hilt = prev.hilt.clone().lerp(cur.hilt, k);
-        const tip = prev.tip.clone().lerp(cur.tip, k);
-        const r = segmentDistance(hilt, tip, cap.a, cap.b);
-        if (r.dist < reach) hitPoint = r.point;
+      for (const [prev, cur] of segs) {
+        for (let i = 0; i <= 4 && !hitPoint; i++) {
+          const k = i / 4;
+          const hilt = prev.hilt.clone().lerp(cur.hilt, k);
+          const tip = prev.tip.clone().lerp(cur.tip, k);
+          const r = segmentDistance(hilt, tip, cap.a, cap.b);
+          if (r.dist < reach) hitPoint = r.point;
+        }
       }
       if (hitPoint) {
         a.hitSet.add(t.id);
@@ -149,12 +155,28 @@ export function meleeHit(game, attacker, target, point) {
   const def = attacker.atk();
   game.training?.onAttackResult(attacker, target, def);
   const frontal = isFrontal(target, attacker.pos);
+  const level = attacker.attackLevel ?? 1;
+  const unblockable = def.unblockable || level >= 3;      // a max-charge heavy can't be blocked
+  // DOWNWARD STAB: only hits enemies lying on the floor, once per knockdown
+  if (def.otg) {
+    const K = CONFIG.KNOCKDOWN;
+    if (target.state !== 'knockdown' || target.otgHit || target.stateTime < K.air - 0.05) return;
+    target.otgHit = true;
+    target.hitReaction = 'body';
+    game.fx('hit', { id: target.id, by: attacker.id, x: point.x, y: point.y, z: point.z, heavy: true, dmg: def.damage, color: attacker.color });
+    dealDamage(game, target, def.damage, { source: attacker, from: attacker.pos, noReact: true });
+    game.fx('popup', { id: target.id, text: 'DOWN STAB', color: '#ffaa66', small: true });
+    game.hitStop(hitStopFor(def.damage));
+    game.training?.setResult(attacker, 'HIT');
+    return;
+  }
 
   // ---- PARRY: both swords clash; the attacker's arm is knocked back over the
   //      head and they stand DAZED for 1.5 s. Their next hit taken does extra.
   //      (Low sweeps can't be parried or blocked.)
-  if (target.state === 'parry' && frontal && !def.unblockable) {
+  if (target.state === 'parry' && frontal && !unblockable) {
     target.parried = true;
+    target.riposteUntil = (game.time ?? 0) + CONFIG.RIPOSTE_WINDOW;   // attack now = RIPOSTE
     stun(attacker, CONFIG.PARRY_STUN);
     attacker.dazed = true;
     attacker.punished = true;
@@ -166,7 +188,7 @@ export function meleeHit(game, attacker, target, point) {
   }
 
   // ---- BLOCK: 20% damage, costs stamina, slide back 0.3 m, may break the guard
-  if (target.state === 'block' && frontal && !def.unblockable) {
+  if (target.state === 'block' && frontal && !unblockable) {
     // kicks are GUARD BREAKERS: blocking them costs much more stamina
     target.useStamina(def.damage * CONFIG.BLOCK_STAMINA_FACTOR * (def.guardBreak ?? 1));
     if (def.guardBreak) pushBack(target, attacker.pos, 1.0);
@@ -181,8 +203,12 @@ export function meleeHit(game, attacker, target, point) {
   }
 
   // ---- CLEAN HIT
-  let dmg = def.damage;
+  let dmg = def.damage * (CONFIG.HEAVY_LEVEL_MULT[level] ?? 1);
+  if (attacker.enchantTime > 0 && attacker.spell === 'earth') dmg *= 1.25;   // Stone blade hits harder
   let brutal = false;
+  if (level >= 3 && (target.state === 'block' || target.state === 'parry') && frontal) {
+    guardBreak(game, target);                                       // max charge smashes through guards
+  }
   if (def.brutal && target.state === 'stunned' && target.punished) {
     dmg *= CONFIG.BRUTAL.MULT;               // BRUTAL STRIKE!
     brutal = true;
@@ -194,23 +220,32 @@ export function meleeHit(game, attacker, target, point) {
     dmg *= CONFIG.COUNTER.mult;
     game.fx('counter', { id: target.id, by: attacker.id });
   }
-  game.training?.setResult(attacker, brutal ? 'BRUTAL' : counter ? 'COUNTER HIT' : 'HIT');
+  game.training?.setResult(attacker, brutal ? 'BRUTAL' : counter ? 'COUNTER HIT' : attacker.attack === 'riposte' ? 'RIPOSTE' : 'HIT');
+  if (attacker.attack === 'riposte') game.fx('riposte', { id: target.id, by: attacker.id, x: point.x, y: point.y, z: point.z });
+  if (def.iai) game.fx('iaiHit', { id: target.id, by: attacker.id, x: point.x, y: point.y, z: point.z });
 
-  const heavy = def.hitStop !== 'light';
+  const heavy = def.hitStop !== 'light' || level > 1;
   const wasReeling = target.state === 'stagger' || target.state === 'hitReact';
-  target.hitReaction = hitDirection(target, point);
+  // the attack TYPE picks the reaction (overhead crumple, gut-punch fold, leg buckle,
+  // spun around); otherwise it depends on where the blade landed
+  target.hitReaction = def.hitType ?? hitDirection(target, point);
   game.fx('hit', { id: target.id, by: attacker.id, x: point.x, y: point.y, z: point.z, heavy, dmg, color: attacker.color });
   if (brutal) brutalStrike(game, attacker, target, point);
 
   // How does the target react? light3 (combo ender) launches; heavy staggers
   // (or launches if they were already reeling); lights just flinch.
-  const launch = def.launches || (def.staggers && wasReeling) || brutal;
+  const launch = def.launches || (def.staggers && wasReeling) || brutal || (level >= 3 && !def.launcher);
+  // in the AIR: launchers send them up, air hits keep them up, slams bring them down
+  let reaction = launch ? 'launch' : def.staggers || (def.slam && target.state !== 'juggle') ? 'stagger' : 'flinch';
+  if (def.launcher) reaction = 'juggle';
+  else if (target.state === 'juggle') reaction = def.slam ? 'slam' : 'pop';
   dealDamage(game, target, dmg, {
     source: attacker, from: attacker.pos,
     react: def.hitReact,
-    knockback: launch ? 0 : def.knockback,
-    reaction: launch ? 'launch' : def.staggers ? 'stagger' : 'flinch',
+    knockback: launch || reaction !== 'flinch' ? 0 : def.knockback,
+    reaction,
   });
+  if (attacker.enchantTime > 0 && target.alive) enchantEffect(game, attacker, target, dmg);
   // HIT-STOP grows with damage; both fighters freeze, the victim vibrates
   const stop = Math.max(CONFIG.HIT_STOPS[def.hitStop] ?? CONFIG.HIT_STOP, hitStopFor(dmg)) + (counter ? CONFIG.COUNTER.hitStop : 0);
   game.hitStop(Math.min(CONFIG.HIT_STOP_MAX, stop));
@@ -287,6 +322,15 @@ export function dealDamage(game, target, amount, opts = {}) {
   if (target.hp <= 0) { target.die(game); return; }
   if (opts.dot || opts.noReact) return;
 
+  // ---- AIR JUGGLES
+  if (opts.reaction === 'juggle') { juggle(game, target, opts.from); return; }
+  if (target.state === 'juggle') {
+    if (opts.reaction === 'slam' || target.juggleCount >= CONFIG.AIR.maxJuggle) {
+      target.airVel = -CONFIG.AIR.slam;                 // smashed back down to the floor
+      target.slamDown = true;
+    } else juggle(game, target, opts.from);            // any other hit keeps them up a little
+    return;
+  }
   if (opts.reaction === 'launch') {
     // LAUNCH: knocked off your feet -> fall -> bounce -> get up
     if (opts.from) pushBack(target, opts.from, 2.2);
@@ -305,7 +349,9 @@ export function dealDamage(game, target, amount, opts = {}) {
 
 function canBeInterrupted(target) {
   const s = target.state;
-  if (['stunned', 'frozen', 'dead', 'erased', 'knockdown', 'super', 'superVictim', 'finishMe', 'finisherAct', 'finisherVictim', 'throw', 'thrown'].includes(s)) return false;
+  if (['stunned', 'frozen', 'dead', 'erased', 'fallen', 'knockdown', 'juggle', 'super', 'superVictim', 'finishMe', 'finisherAct', 'finisherVictim', 'throw', 'thrown'].includes(s)) return false;
+  if (s === 'attack' && target.atk?.()?.armor) return false;        // greatsword ARMOR: only flinches
+  if (s === 'attack' && (target.airY ?? 0) > 0.05) return false;    // mid-air attacks keep going
   if (s === 'attack' && target.attackPhase !== 'startup') return false;
   if (s === 'superOpen' && target.stateTime > CONFIG.SUPER.OPENER.startup) return false;
   if (s === 'cast' && target.castDone) return false;
@@ -324,6 +370,44 @@ export function flinch(target, time, from = null) {
   target.setState('hitReact');
   target.hitReactTime = time;
   target.buffered = null;
+}
+
+// LAUNCH into the air, or keep an airborne enemy up. Each extra hit keeps
+// them up a little less, so juggles can't go on forever.
+export function juggle(game, target, from = null) {
+  if (!target.alive || ['frozen', 'finishMe', 'finisherVictim', 'superVictim', 'thrown', 'throw', 'super'].includes(target.state)) return;
+  const A = CONFIG.AIR;
+  if (target.state !== 'juggle') {
+    target.setState('juggle');
+    target.buffered = null;
+    target.airVel = A.launch;
+    target.airY = Math.max(target.airY, 0.05);
+    target.juggleCount = 0;
+    target.slamDown = false;
+    target.kb.set(0, 0, 0);
+    if (from) pushBack(target, from, 0.4);
+    game.fx('launch', { id: target.id, x: target.pos.x, z: target.pos.z });
+  } else {
+    target.juggleCount++;
+    target.airVel = Math.max(target.airVel, A.pop * Math.pow(A.popDecay, target.juggleCount));
+  }
+}
+
+// ENCHANTED BLADE: what your magic element adds to each clean sword hit
+function enchantEffect(game, a, t, dmg) {
+  switch (a.spell) {
+    case 'fireball': t.burnTime = Math.max(t.burnTime, 2); t.burnSource = a; break;
+    case 'ice': applyChill(game, t); break;
+    case 'lightning':
+      if (canBeInterrupted(t)) stun(t, 0.3);
+      game.fx('zap', { x: t.pos.x, y: 1.2 + (t.airY ?? 0), z: t.pos.z });
+      break;
+    case 'wind': pushBack(t, a.pos, 1.5); break;
+    case 'shadow': a.hp = Math.min(a.maxHp, a.hp + dmg * 0.3); break;            // life steal
+    case 'heal': a.hp = Math.min(a.maxHp, a.hp + dmg * 0.25); break;
+    case 'gravity': pushBack(t, a.pos, -0.8); break;                            // pulled toward you
+    case 'shield': a.shieldHp = Math.min(35, a.shieldHp + 4); a.shieldTime = Math.max(a.shieldTime, 4); break;
+  }
 }
 
 // Slide the target away from `from` so that it travels about `meters`.

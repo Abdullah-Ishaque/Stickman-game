@@ -482,3 +482,13 @@ body.replaying #replay-bar { display: flex; }
   .ladder .rung { width: 54px; font-size: 1.1rem; }
   .settings-cols .panel { width: min(340px, 94vw); }
 }
+
+/* touch: jump + enchant buttons, charged-heavy meter levels */
+#t-jump    { width: 52px; height: 52px; right: calc(40px + env(safe-area-inset-right)); bottom: 214px; font-size: 1.3rem; }
+#t-enchant { width: 52px; height: 52px; right: calc(300px + env(safe-area-inset-right)); bottom: 100px; font-size: 1.1rem; }
+#charge { width: 150px; }
+#charge.lv2 div { background: #ff8822; box-shadow: 0 0 10px #ff8822; }
+#charge.lv3 div { background: #ff3311; box-shadow: 0 0 16px #ff3311; animation: superPulse 0.3s infinite alternate; }
+#charge::after { content: ''; position: absolute; inset: 0; background:
+  linear-gradient(90deg, transparent calc(16.6% - 1px), #000 16.6%, transparent calc(16.6% + 1px), transparent calc(53.3% - 1px), #000 53.3%, transparent calc(53.3% + 1px)); }
+#training-moves tr.sec td { color: var(--secondary); padding-top: 8px; font-size: 0.72rem; letter-spacing: 1px; }

@@ -23,21 +23,23 @@ export const DEFAULT_BINDINGS = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
   sprint: ['ShiftLeft', 'ShiftRight'], dodge: ['Space'], cast: ['KeyQ', 'KeyR', 'KeyF'],
   kick: ['KeyE'], grab: ['KeyG'], taunt: ['KeyX'], super: ['KeyV'],
-  switchTarget: ['Tab'], toggleLock: ['KeyC', 'KeyT'],
+  switchTarget: ['Tab'], toggleLock: ['KeyC', 'KeyT'], jump: ['KeyZ'], enchant: ['KeyB'],
 };
 export const ACTION_LABELS = {
   forward: 'Move forward', back: 'Move back', left: 'Move left', right: 'Move right',
   sprint: 'Sprint', dodge: 'Dodge roll', cast: 'Magic', kick: 'Kick', grab: 'Grab & throw',
   taunt: 'Taunt', super: 'Super move', switchTarget: 'Switch target', toggleLock: 'Toggle lock-on',
+  jump: 'Jump', enchant: 'Enchanted Blade',
 };
 
 // Gamepad buttons ("standard" mapping, Xbox names)
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 export const PAD_LAYOUT = [
   ['Left stick', 'Move (push fully + LT to sprint)'], ['Right stick', 'Camera'],
-  ['X / □', 'Attack (tap = light, hold = heavy)'], ['LB / L1', 'Block (tap = parry)'],
+  ['X / □', 'Attack (tap = light, hold = heavy; hold longer = charged)'], ['LB / L1', 'Block (tap = parry)'],
   ['A / ✕', 'Dodge roll'], ['Y / △', 'Magic'], ['B / ○', 'Kick'], ['RB / R1', 'Grab & throw'],
-  ['LT / L2', 'Sprint'], ['RT / R2', 'Super move'], ['D-pad ↑', 'Taunt'], ['D-pad ← →  /  R3', 'Switch target'],
+  ['LT / L2', 'Sprint'], ['RT / R2', 'Super move'], ['L3 (press left stick)', 'Jump'], ['D-pad ↓', 'Enchanted Blade'],
+  ['D-pad ↑', 'Taunt'], ['D-pad ← →  /  R3', 'Switch target'],
   ['View / Share', 'Toggle lock-on'], ['Menu / Options', 'Pause'],
   ['Stick ↓ ↑ ↓ + X', 'Finisher'],
 ];
@@ -137,7 +139,9 @@ export class InputManager {
   // Attack button released: short = light, long = heavy (+ finisher check)
   releaseAttack() {
     const held = performance.now() / 1000 - this.leftDownAt;
-    if (held >= CONFIG.HEAVY_HOLD_TIME) this.pendingHeavy = true;
+    // CHARGED HEAVY: the longer you held, the higher the level (1-3)
+    const L = CONFIG.HEAVY_LEVELS;
+    if (held >= L[0]) { this.pendingHeavy = true; this.pendingHeavyLevel = held >= L[2] ? 3 : held >= L[1] ? 2 : 1; }
     else this.pendingLight = true;
     if (this.finisherTyped()) this.pendingFinisher = true;
     this.leftDownAt = -1;
@@ -196,7 +200,7 @@ export class InputManager {
     } else if (this.enabled) {
       const lx = ax(0), ly = ax(1);
       this.pad.move = { x: lx, z: -ly };
-      this.pad.sprint = b(PAD.LT) || b(PAD.LS);
+      this.pad.sprint = b(PAD.LT);
       this.pad.block = b(PAD.LB);
       // right stick -> camera (like moving the mouse)
       const s = 900 * (this.padSens ?? 1);
@@ -218,6 +222,8 @@ export class InputManager {
       if (down(PAD.RB)) e.add('grab');
       if (down(PAD.RT)) e.add('super');
       if (down(PAD.UP)) e.add('taunt');
+      if (down(PAD.LS)) e.add('jump');
+      if (down(PAD.DOWN)) e.add('enchant');
       if (down(PAD.LEFT) || down(PAD.RIGHT) || down(PAD.RS)) e.add('switchTarget');
       if (down(PAD.BACK)) e.add('toggleLock');
       if (down(PAD.START)) this.onPadPause?.();
@@ -267,6 +273,10 @@ export class InputManager {
       blockHeld: this.rightHeld || p.block,
       light: this.pendingLight,
       heavy: this.pendingHeavy,
+      heavyLevel: this.pendingHeavyLevel ?? 1,
+      charge: this.heavyCharge(),           // how long attack is held (blade glows)
+      jump: tap('jump'),
+      enchant: tap('enchant'),
       dodge: tap('dodge'),
       // Every fighter has ONE magic power; any of these keys casts it.
       cast: tap('cast'),
@@ -311,6 +321,7 @@ export function emptyInput(aimYaw = 0) {
   return {
     moveX: 0, moveZ: 0, sprint: false, blockHeld: false,
     light: false, heavy: false, dodge: false, cast: false, super: false, finisher: false, kick: false, grab: false, taunt: false,
+    jump: false, enchant: false, heavyLevel: 1, charge: 0,
     switchTarget: false, toggleLock: false, aimYaw, lockOn: true,
   };
 }

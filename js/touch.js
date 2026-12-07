@@ -30,6 +30,8 @@ const BUTTONS = [
   ['target', '◎', 'Tab'],
   ['lock', '🔒', 'KeyC'],
   ['taunt', '😤', 'KeyX'],
+  ['jump', '⇧', 'edge:jump'],
+  ['enchant', '✨', 'edge:enchant'],
   ['pause', '❚❚', 'pause'],
   ['finisher', 'FINISHER!', 'finisher'],
 ];
@@ -107,6 +109,7 @@ export class TouchControls {
     if (!down) return;
     if (action === 'pause') { this.onPause?.(); return; }
     if (action === 'finisher') { inp.pendingFinisher = true; inp.pendingLight = true; return; }
+    if (action.startsWith('edge:')) { inp.pad.edges.add(action.slice(5)); return; }
     inp.pressed.add(action);                  // e.g. 'Space' = dodge
   }
 

@@ -92,6 +92,12 @@ export class AIController {
     const inRange = dist < range;
 
     if (this.wantTaunt && f.canAct) { input.taunt = true; this.wantTaunt = false; return input; }
+    // just parried something: strike back with a RIPOSTE
+    if ((game.time ?? 0) < f.riposteUntil && f.canAct && dist < 2.6) { input.light = true; input.technique = 'light1'; return input; }
+    // coat the blade in magic now and then
+    if (f.canAct && f.enchantTime <= 0 && f.mana >= 70 && dist < 6 && Math.random() < 0.004 * this.diff.castChance) {
+      input.enchant = true; return input;
+    }
     // ---------------- 2) super move / spell if the plan says so
     if (this.wantSuper && f.canAct && f.meter >= CONFIG.SUPER.MAX && f.pos.distanceTo(t.pos) < 2.4) {
       input.super = true;
@@ -127,12 +133,19 @@ export class AIController {
     if (this.queue.length) {
       // queue items: 'light', 'heavy', or a technique name ('thrust', 'spin'…)
       const next = this.queue[0];
-      const reach = next === 'grab' ? CONFIG.THROW.range - 0.1 : f.atk(next === 'light' ? 'light1' : next)?.aiRange ?? CONFIG.AI_ATTACK_RANGE + 0.3;
+      const W = CONFIG.WEAPON_MOVES[f.weapon];
+      const real = next === 'light' ? W.combo[0] : W.moves[next] ?? next;
+      const reach = next === 'grab' ? CONFIG.THROW.range - 0.1 : t.state === 'juggle' ? 3.2 : f.atk(real)?.aiRange ?? CONFIG.AI_ATTACK_RANGE + 0.3;
       const closeEnough = dist < reach;
       const free = f.canAct || (f.state === 'attack' && f.attackPhase === 'recovery');
       if (closeEnough && free && this.time - this.lastPress > 0.15) {
         const a = this.queue.shift();
-        if (a === 'heavy') input.heavy = true;
+        if (a === 'heavy') {
+          input.heavy = true;
+          // charged heavies: harder bots charge more
+          const max = { easy: 1, normal: 2, hard: 2, nightmare: 3 }[this.diffName] ?? 1;
+          input.heavyLevel = 1 + ((Math.random() * max) | 0);
+        }
         else if (a === 'grab') input.grab = true;
         else if (a === 'kick' || a === 'sweep' || a === 'flykick') { input.kick = true; input.technique = a; }
         else {
@@ -173,6 +186,19 @@ export class AIController {
     // Super meter full and close? Go for it!
     if (f.meter >= CONFIG.SUPER.MAX && dist < 3 && Math.random() < this.diff.aggression * 0.6) this.wantSuper = true;
 
+    // Enemy launched into the air: leap after them — air slash, air slash, METEOR SLAM
+    if (t.state === 'juggle' && dist < 3.8) {
+      this.mode = 'punish';
+      if (!this.queue.length || this.queue[0] !== 'light') this.queue = Math.random() < this.diff.aggression ? ['light', 'light', 'heavy'] : ['heavy'];
+      return;
+    }
+    // Enemy lying on the floor: Downward Stab
+    const K = CONFIG.KNOCKDOWN;
+    if (t.state === 'knockdown' && !t.otgHit && t.stateTime > K.air && t.stateTime < K.air + K.ground * 0.5 && dist < 3 && Math.random() < this.diff.aggression) {
+      this.mode = 'punish';
+      this.queue = ['light'];
+      return;
+    }
     // Enemy is stunned/frozen: rush in and combo them!
     // (A dazed enemy = parried: a HEAVY attack makes it a BRUTAL STRIKE.)
     if (helpless && t.alive) {
@@ -220,7 +246,12 @@ export class AIController {
         ['light', 'light', 'heavy'],          // -> Crescent Cleave
         ['rising'], ['thrust'], ['spin'],
         ['kick', 'light', 'light'], ['sweep'], ['light', 'kick'], ['grab'],
+        // combo branches + launchers (Rising Slash -> air combo)
+        ['light', 'light', 'kick'], ['light', 'light', 'thrust'], ['light', 'light', 'rising'], ['rising', 'light', 'light', 'heavy'],
       ];
+      // weapon flavour: daggers love long strings, greatswords love heavies
+      if (f.weapon === 'daggers') patterns.push(['light', 'light', 'light', 'light', 'light']);
+      if (f.weapon === 'greatsword') patterns.push(['heavy'], ['light', 'light', 'light']);
       this.queue = surrounded && Math.random() < 0.6 ? ['spin'] : [...patterns[(Math.random() * patterns.length) | 0]];
       this.mode = 'approach';
     } else if (!this.queue.length) {

@@ -309,8 +309,12 @@ export class UI {
       const charge = game.input.heavyCharge();
       const ch = $('charge');
       ch.style.opacity = charge > 0.08 ? 1 : 0;
-      ch.querySelector('div').style.width = Math.min(1, charge / CONFIG.HEAVY_HOLD_TIME) * 100 + '%';
-      ch.classList.toggle('full', charge >= CONFIG.HEAVY_HOLD_TIME);
+      // charged heavy: 3 levels (the marks on the bar)
+      const L = CONFIG.HEAVY_LEVELS;
+      ch.querySelector('div').style.width = Math.min(1, charge / L[2]) * 100 + '%';
+      ch.classList.toggle('full', charge >= L[0]);
+      ch.classList.toggle('lv2', charge >= L[1] && charge < L[2]);
+      ch.classList.toggle('lv3', charge >= L[2]);
       // super meter
       const m = (lf.meter ?? 0) / CONFIG.SUPER.MAX;
       $('bar-super').style.width = m * 100 + '%';
@@ -382,6 +386,8 @@ function statusIcons(f) {
   if (f.chillTime > 0) s += '❄️' + (f.chillStacks > 1 ? f.chillStacks : '');
   if (f.knockedTime > 0) s += '💨';
   if (f.state === 'knockdown') s += '🌀';
+  if (f.state === 'juggle') s += '⤴';
+  if (f.enchantTime > 0) s += '✨';
   return s;
 }
 

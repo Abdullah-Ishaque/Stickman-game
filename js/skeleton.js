@@ -288,6 +288,15 @@ export class Skeleton {
     };
   }
 
+  // The left dagger's blade line (twin daggers only)
+  offhandSegment() {
+    const L = CONFIG.WEAPONS.daggers.length;
+    return {
+      hilt: this.offhand.localToWorld(new THREE.Vector3(0, 0, 0.1)),
+      tip: this.offhand.localToWorld(new THREE.Vector3(0, 0, 0.1 + L)),
+    };
+  }
+
   // How see-through the body is (used by the x-ray effect)
   setOpacity(a) {
     this.bodyMat.opacity = a;

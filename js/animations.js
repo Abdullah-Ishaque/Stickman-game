@@ -148,6 +148,75 @@ export const POSES = {
   burst_fire:      pose({ torsoX: 0.3, torsoY: -0.3, lShX: -1.6, lShZ: 0, lElb: -0.02, rShX: -1.4, rShY: 0.3, rShZ: 0, rElb: -0.1, wrist: 1.5, hipsY: -0.28 }),
   burst_ice:       pose({ torsoX: 0.85, headX: 0.1, rShX: -0.7, rShY: 0.2, rShZ: 0, rElb: -0.3, wrist: 2.5, lShX: -0.7, lShZ: 0.3, lElb: -0.5, hipsY: -0.42 }),
   burst_lightning: pose({ torsoX: -0.3, headX: -0.7, rShX: -3.05, rShZ: 0.1, rElb: -0.05, wrist: 1.55, lShX: -1.5, lElb: -0.1, hipsY: -0.1 }),
+
+  // ===== more hit reactions (picked by the ATTACK type: overhead / thrust / low / spin)
+  hit_overhead: pose({ torsoX: 0.95, headX: 0.8, rShX: -0.2, rShZ: 0.6, rElb: -0.8, lShX: -0.3, lShZ: 0.7, lElb: -0.9, lKnee: 1.25, rKnee: 1.15, hipsY: -0.42 }),
+  hit_thrust:   pose({ torsoX: 1.15, headX: 0.5, hipZ: -0.16, rShX: 0.1, rShZ: 0.3, rElb: -1.4, lShX: -0.4, lShZ: 0.1, lElb: -2.0, hipsY: -0.3 }),
+  hit_low:      pose({ torsoX: -0.35, torsoZ: 0.25, headX: -0.3, lHip: -0.2, lKnee: 1.5, rHip: 0.5, rKnee: 0.4, rShZ: 1.0, lShZ: 1.1, lShX: -0.6, hipsY: -0.38 }),
+  hit_spin:     pose({ torsoX: 0.3, torsoZ: 0.35, headX: 0.2, headY: 0.5, rShX: -0.6, rShZ: 1.2, lShX: -0.4, lShZ: 1.3, rElb: -0.3, lElb: -0.3, hipsY: -0.2 }),
+
+  // ===== GREATSWORD (both hands on the grip; the left hand is placed by IK)
+  gs_1_windup:  pose({ torsoY: -0.85, torsoX: -0.05, rShX: -2.7, rShY: -0.9, rShZ: 0, rElb: -0.45, wrist: 1.35, lShX: -2.4, hipsY: -0.12 }),
+  gs_1_end:     pose({ torsoY: 0.65, torsoX: 0.5, rShX: -0.55, rShY: 0.95, rShZ: 0, rElb: -0.08, wrist: 1.5, lShX: -0.7, hipsY: -0.34, lHip: -0.75, lKnee: 0.8 }),
+  gs_2_windup:  pose({ torsoY: 0.95, torsoX: 0.15, rShX: -1.45, rShY: 1.45, rShZ: 0, rElb: -0.55, wrist: 1.5, lShX: -1.2, hipsY: -0.2 }),
+  gs_2_end:     pose({ torsoY: -0.95, torsoX: 0.35, rShX: -1.3, rShY: -1.55, rShZ: 0, rElb: -0.08, wrist: 1.5, lShX: -1.0, hipsY: -0.3 }),
+  gs_3_windup:  pose({ torsoX: -0.45, torsoY: 0.05, rShX: -3.25, rShY: 0.05, rShZ: 0, rElb: -0.6, wrist: 1.25, lShX: -3.0, hipsY: -0.02, lHip: -0.4 }),
+  gs_3_end:     pose({ torsoX: 0.8, torsoY: 0, rShX: -0.5, rShY: 0.05, rShZ: 0, rElb: -0.04, wrist: 1.58, lShX: -0.6, hipsY: -0.52, lHip: -0.9, lKnee: 1.0 }),
+  gs_smash_windup: pose({ torsoX: -0.55, torsoY: -0.35, headX: -0.3, rShX: -3.35, rShY: -0.25, rShZ: 0, rElb: -0.75, wrist: 1.15, lShX: -3.1, hipsY: 0.02, lHip: -0.75, lKnee: 0.4 }),
+  gs_smash_end:    pose({ torsoX: 0.95, torsoY: 0.1, headX: 0.2, rShX: -0.4, rShY: 0.05, rShZ: 0, rElb: -0.02, wrist: 1.62, lShX: -0.5, hipsY: -0.6, lHip: -1.0, lKnee: 1.15, rKnee: 0.9 }),
+  gs_spin_windup:  pose({ torsoX: 0.25, torsoY: -0.75, rShX: -1.45, rShY: -1.4, rShZ: 0, rElb: -0.15, wrist: 1.5, lShX: -1.2, hipsY: -0.3 }),
+  gs_spin_end:     pose({ torsoX: 0.25, torsoY: 0.1, hipsYaw: Math.PI * 4, rShX: -1.45, rShY: -0.3, rShZ: 0, rElb: -0.1, wrist: 1.5, lShX: -1.2, hipsY: -0.3 }),
+
+  // ===== SPEAR (held in both hands: thrusts are straight-arm pokes)
+  sp_jab1_windup:  pose({ torsoY: -0.55, torsoX: 0.1, rShX: -1.1, rShY: -0.3, rShZ: 0, rElb: -1.6, wrist: 1.5, hipsY: -0.22 }),
+  sp_jab1_end:     pose({ torsoY: 0.2, torsoX: 0.3, rShX: -1.82, rShY: 0.0, rShZ: 0, rElb: -0.02, wrist: 1.55, hipsY: -0.3, lHip: -0.75 }),
+  sp_jab2_windup:  pose({ torsoY: -0.35, torsoX: 0.22, rShX: -1.0, rShY: 0.2, rShZ: 0, rElb: -1.55, wrist: 1.5, hipsY: -0.26 }),
+  sp_jab2_end:     pose({ torsoY: 0.35, torsoX: 0.38, rShX: -1.75, rShY: 0.12, rShZ: 0, rElb: -0.02, wrist: 1.55, hipsY: -0.36, lHip: -0.85, lKnee: 0.85 }),
+  sp_sweep_windup: pose({ torsoY: -1.05, torsoX: 0.45, rShX: -1.0, rShY: -1.6, rShZ: 0, rElb: -0.2, wrist: 1.75, hipsY: -0.4 }),
+  sp_sweep_end:    pose({ torsoY: 1.05, torsoX: 0.5, rShX: -0.9, rShY: 1.55, rShZ: 0, rElb: -0.1, wrist: 1.75, hipsY: -0.44, lKnee: 1.0, rKnee: 0.9 }),
+  sp_heavy_windup: pose({ torsoY: -0.95, torsoX: -0.05, rShX: -0.9, rShY: -0.6, rShZ: 0, rElb: -2.0, wrist: 1.5, hipsY: -0.2, lHip: -0.3 }),
+  sp_heavy_end:    pose({ torsoY: 0.3, torsoX: 0.55, rShX: -1.8, rShY: 0.05, rShZ: 0, rElb: 0, wrist: 1.55, hipsY: -0.48, lHip: -1.0, lKnee: 1.0, rHip: 0.5 }),
+  sp_twirl_windup: pose({ torsoX: 0.2, torsoY: -0.6, rShX: -1.5, rShY: -1.0, rShZ: 0.3, rElb: -0.2, wrist: 1.5, hipsY: -0.26 }),
+  sp_twirl_end:    pose({ torsoX: 0.2, torsoY: 0.1, hipsYaw: Math.PI * 4, rShX: -1.5, rShY: -0.2, rShZ: 0.3, rElb: -0.2, wrist: 1.5, hipsY: -0.26 }),
+  vault_plant:     pose({ torsoX: 0.5, rShX: -0.6, rShZ: 0.1, rElb: -0.3, wrist: 2.5, lShX: -0.7, lElb: -0.4, hipsY: -0.4, lKnee: 1.2, rKnee: 1.2 }),
+  vault_up:        pose({ torsoX: -0.2, rShX: -2.2, rShZ: 0.1, rElb: -0.1, wrist: 2.9, lShX: -2.1, hipsY: 0.75, lHip: -1.4, lKnee: 1.4, rHip: -1.4, rKnee: 1.5 }),
+  vault_kick:      pose({ torsoX: -0.75, headX: 0.2, rShX: -2.6, rShZ: 0.2, rElb: -0.1, wrist: 2.9, lShX: -2.4, hipsY: 0.65, lHip: -1.5, lKnee: 0.1, rHip: -1.65, rKnee: 0.05 }),
+
+  // ===== TWIN DAGGERS (the left dagger is held in a reverse grip)
+  dg_2_windup:  pose({ torsoY: 0.6, torsoX: 0.15, lShX: -0.7, lShY: 0.3, lShZ: 0.2, lElb: -1.9, rShX: -0.9, rElb: -1.3, hipsY: -0.2 }),
+  dg_2_end:     pose({ torsoY: -0.5, torsoX: 0.35, lShX: -1.55, lShY: 0, lShZ: 0.05, lElb: -0.05, rShX: -0.6, rShZ: 0.5, rElb: -1.0, hipsY: -0.26 }),
+  dg_4_windup:  pose({ torsoY: -0.65, torsoX: 0.2, lShX: -1.2, lShY: -0.9, lShZ: 0.9, lElb: -0.5, rShX: -0.8, rElb: -1.3, hipsY: -0.22 }),
+  dg_4_end:     pose({ torsoY: 0.75, torsoX: 0.3, lShX: -1.3, lShY: 0.8, lShZ: -0.1, lElb: -0.2, rShX: -0.5, rShZ: 0.6, rElb: -0.9, hipsY: -0.26 }),
+  dg_5_windup:  pose({ torsoX: -0.1, rShX: -0.55, rShZ: 0.1, rElb: -1.95, wrist: 1.5, lShX: -0.55, lShZ: 0.1, lElb: -1.95, hipsY: -0.2 }),
+  dg_5_end:     pose({ torsoX: 0.55, rShX: -1.5, rShZ: 0.05, rElb: -0.02, wrist: 1.55, lShX: -1.5, lShZ: 0.05, lElb: -0.02, hipsY: -0.38, lHip: -0.9, lKnee: 0.9 }),
+  flurry_a:     pose({ torsoY: 0.4, torsoX: 0.35, rShX: -1.4, rShY: 0.8, rShZ: 0, rElb: -0.1, wrist: 1.5, lShX: -0.7, lElb: -1.6, hipsY: -0.3 }),
+  flurry_b:     pose({ torsoY: -0.4, torsoX: 0.35, rShX: -0.8, rShY: -0.3, rElb: -1.4, wrist: 1.5, lShX: -1.5, lShY: 0, lElb: -0.05, hipsY: -0.3 }),
+
+  // ===== KATANA quick-draw: the blade starts "sheathed" low at the left hip
+  kt_iai_windup: pose({ torsoY: -0.95, torsoX: 0.4, headX: -0.3, rShX: -0.25, rShY: 1.35, rShZ: 0, rElb: -1.45, wrist: 1.5, lShX: -0.35, lShY: 0.4, lElb: -1.2, hipsY: -0.42, lHip: -0.85, lKnee: 1.0 }),
+  kt_iai_end:    pose({ torsoY: 0.95, torsoX: 0.3, headX: -0.3, rShX: -1.35, rShY: -1.65, rShZ: 0, rElb: -0.02, wrist: 1.5, lShX: 0.2, lShZ: 0.7, hipsY: -0.44, lHip: -1.0, lKnee: 1.1 }),
+  cross_a:       pose({ torsoY: -0.5, torsoX: 0.05, rShX: -2.8, rShY: -0.8, rShZ: 0, rElb: -0.3, wrist: 1.4, hipsY: -0.14 }),
+  cross_b:       pose({ torsoY: 0.6, torsoX: 0.4, rShX: -0.6, rShY: 0.9, rShZ: 0, rElb: -0.1, wrist: 1.5, hipsY: -0.3 }),
+  cross_c:       pose({ torsoY: 0.5, torsoX: 0.05, rShX: -2.8, rShY: 0.8, rShZ: 0, rElb: -0.3, wrist: 1.4, hipsY: -0.16 }),
+  cross_d:       pose({ torsoY: -0.6, torsoX: 0.45, rShX: -0.6, rShY: -0.9, rShZ: 0, rElb: -0.1, wrist: 1.5, hipsY: -0.32 }),
+
+  // ===== context moves
+  riposte_windup: pose({ torsoY: 0.6, torsoX: 0.1, rShX: -1.6, rShY: 0.9, rShZ: 0, rElb: -0.8, wrist: 0.6, lShX: -0.3, lShZ: 0.8, hipsY: -0.18 }),
+  riposte_end:    pose({ torsoY: -0.3, torsoX: 0.55, rShX: -1.5, rShY: -0.1, rShZ: 0, rElb: -0.02, wrist: 1.55, lShX: 0.3, lShZ: 0.7, hipsY: -0.42, lHip: -1.0, lKnee: 1.0 }),
+  heel_windup:    pose({ torsoX: 0.3, hipsYaw: -1.0, rHip: -0.3, rKnee: 1.0, lShX: -0.6, lShZ: 0.6, rShX: -0.4, rShZ: 0.6, hipsY: -0.2 }),
+  heel_end:       pose({ torsoX: -0.55, headX: 0.1, hipsYaw: Math.PI * 2 - 0.3, rHip: -1.75, rKnee: 0.05, lHip: 0.05, lKnee: 0.25, lShX: -0.3, lShZ: 1.0, rShX: 0.1, rShZ: 0.9, hipsY: 0.05 }),
+  down_stab_windup: pose({ torsoX: 0.2, headX: 0.3, rShX: -2.8, rShZ: 0.1, rElb: -0.4, wrist: 2.7, lShX: -0.6, hipsY: -0.12 }),
+  down_stab_end:    pose({ torsoX: 1.05, headX: 0.6, rShX: -0.55, rShZ: 0.1, rElb: -0.1, wrist: 2.95, lShX: -0.3, lShZ: 0.5, hipsY: -0.62, lHip: -1.2, lKnee: 1.7, rHip: 0.3, rKnee: 1.6 }),
+  enchant1:       pose({ torsoY: 0.2, rShX: -1.35, rShY: 0.75, rShZ: 0, rElb: -1.0, wrist: 0.15, lShX: -1.45, lShY: -0.2, lElb: -0.9, hipsY: -0.2 }),
+  enchant2:       pose({ torsoY: 0.1, headX: -0.2, rShX: -1.35, rShY: 0.75, rShZ: 0, rElb: -1.0, wrist: 0.15, lShX: -1.2, lShY: 0.6, lShZ: 0.5, lElb: -0.1, hipsY: -0.22 }),
+  // ===== in the air
+  tuckLegs:   { lHip: -1.25, lKnee: 1.7, rHip: -0.6, rKnee: 1.5 },
+  jump_crouch: pose({ torsoX: 0.5, hipsY: -0.42, lKnee: 1.1, rKnee: 1.0 }),
+  jump_air:    pose({ torsoX: 0.3, lHip: -1.25, lKnee: 1.7, rHip: -0.6, rKnee: 1.5, rShX: -1.0, rShZ: 0.5, lShX: -0.6, lShZ: 0.7, hipsY: 0.1 }),
+  plunge_up:   pose({ torsoX: -0.2, rShX: -3.1, rShZ: 0.05, rElb: -0.3, wrist: 2.7, lShX: -2.6, lHip: -1.4, lKnee: 1.8, rHip: -1.1, rKnee: 1.8, hipsY: 0.1 }),
+  plunge_down: pose({ torsoX: 0.85, headX: 0.4, rShX: -0.6, rShZ: 0.05, rElb: -0.05, wrist: 2.9, lShX: -0.5, lShZ: 0.4, lHip: -0.6, lKnee: 0.6, rHip: -0.2, rKnee: 0.5, hipsY: -0.1 }),
+  juggle1: pose({ hipsRotX: -0.8, torsoX: -0.4, headX: 0.6, rShX: -2.2, rShZ: 1.0, lShX: -2.0, lShZ: 1.1, lHip: -1.0, lKnee: 1.1, rHip: -0.5, rKnee: 0.6, hipsY: 0.3 }),
+  juggle2: pose({ hipsRotX: -1.35, torsoX: -0.2, headX: 0.4, rShX: -1.6, rShZ: 1.2, lShX: -1.4, lShZ: 1.3, lHip: -0.6, lKnee: 0.7, rHip: -0.9, rKnee: 1.0, hipsY: 0.3 }),
 };
 
 // The two poses that represent each magic power: [gathering it, unleashing it]
@@ -264,23 +333,46 @@ add(clip('twirl', [   // idle flourish: spin the sword twice around the forearm
 }
 
 // ----- sword attacks, built from config timings so events line up exactly
+// The MIDDLE of a swing: halfway between wind-up and end, but with the arm
+// STRAIGHTENED and the body leaning in. Passing through it makes the blade
+// travel in a wide ARC (a straight blend between two poses cuts the corner).
+function swingMid(wind, end, d) {
+  const m = mix(wind, end, 0.5);
+  m.rElb = Math.max(wind.rElb, end.rElb) * 0.2;           // arm reaches out at the moment of impact
+  if (d.blade) m.lElb = Math.max(wind.lElb, end.lElb) * 0.2;
+  m.torsoX += 0.14;                                        // lean into the swing
+  m.hipsY -= 0.05;                                         // sink the weight
+  m.headX -= 0.1;                                          // eyes on the target
+  return m;
+}
+const tuck = (p) => ({ ...p, ...S.tuckLegs, hipsY: Math.max(p.hipsY, 0.05) });
+
 function attackClip(name) {
   const d = C.ATTACKS[name];
   const s = d.startup, a = d.active, r = d.recovery, T = s + a + r;
-  const wind = S[name + '_windup'], end = S[name + '_end'];
+  const base = d.poseAs ?? name;
+  let wind = S[base + '_windup'], end = S[base + '_end'];
+  if (!wind || !end) return;                  // a custom clip below builds this one
+  if (d.air) { wind = tuck(wind); end = tuck(end); }
   const coiled = beyond(end, wind, 0.06);      // anticipation: pull back a bit MORE before releasing
+  const mid = S[base + '_mid'] ?? (d.limb ? mix(coiled, end, 0.5) : swingMid(wind, end, d));
   const over = beyond(wind, end, 0.14);        // follow-through: travel past the target…
   const events = [{ t: s, name: 'hitboxOn' }, { t: s + a, name: 'hitboxOff' }];
-  if (['heavy', 'light3', 'thrust', 'cleave', 'dash'].includes(name)) events.push({ t: s * 0.55, name: 'leadStep' });
+  for (let i = 1; i < (d.hits ?? 1); i++) events.push({ t: s + (a * i) / d.hits, name: 'hitReset' });
+  if (['heavy', 'light3', 'thrust', 'cleave', 'dash'].includes(base) || d.armor || d.iai) events.push({ t: s * 0.55, name: 'leadStep' });
+  if (d.shock) events.push({ t: s + a * 0.85, name: 'groundShock' });
+  if (d.iai) events.push({ t: s, name: 'iaiFlash' });
+  const spin = base === 'spin' || name.endsWith('spin') || name === 'sp_twirl';
   add(clip(name, [
     [0, S.stance],
     [s * 0.7, wind, 'easeOut'],
     [s, coiled, 'easeInOut'],
-    [s + a, end, 'easeInOutCubic'],
+    [s + a * 0.5, spin ? mix(coiled, end, 0.5) : mid, 'easeIn'],     // accelerate INTO the hit…
+    [s + a, end, 'easeOut'],                                          // …and decelerate out of it
     [s + a + r * 0.3, over, 'easeOut'],
     [s + a + r * 0.7, end, 'back'],            // …and settle back
     [T, S.stance, 'easeInOutCubic'],
-  ], { chain: !d.limb, events, ik: name === 'spin' || d.limb ? 0 : 1 })); // spins and kicks move the legs themselves
+  ], { chain: !d.limb, events, ik: spin || d.limb || d.air ? 0 : 1 })); // spins, kicks and air moves move the legs themselves
 }
 Object.keys(C.ATTACKS).forEach(attackClip);
 
@@ -336,7 +428,7 @@ for (const spell of Object.keys(C.SPELLS)) {
 }
 
 // ----- hit reactions (one per direction)
-for (const dir of ['head', 'body', 'left', 'right']) {
+for (const dir of ['head', 'body', 'left', 'right', 'overhead', 'thrust', 'low']) {
   const p = S['hit_' + dir];
   add(clip('hit_' + dir, [
     [0, S.stance],
@@ -345,6 +437,13 @@ for (const dir of ['head', 'body', 'left', 'right']) {
     [0.5, S.stance, 'easeInOutCubic'],
   ]));
 }
+// spun around by a big side hit
+add(clip('hit_spin', [
+  [0, S.stance],
+  [0.1, pose({ ...S.hit_spin, hipsYaw: Math.PI * 0.9 }), 'easeOut'],
+  [0.3, pose({ ...S.hit_spin, hipsYaw: Math.PI * 1.8 }), 'easeOut'],
+  [0.55, pose({ hipsYaw: Math.PI * 2 }), 'easeInOutCubic'],
+], { ik: 0 }));
 add(clip('stagger', [ // stumbling back; IK makes the feet step as the body slides
   [0, S.stance],
   [0.07, S.stagger, 'easeOut'],
@@ -392,6 +491,62 @@ add(clip('intro', [
 ], { events: [{ t: 2.5, name: 'leadStep' }] }));
 add(clip('victory', [[0, S.stance], [0.4, S.victory, 'back'], [1.0, S.victory2, 'easeInOut'], [1.6, S.victory, 'easeInOut']], { loop: false }));
 add(clip('victory_loop', [[0, S.victory], [0.6, S.victory2, 'easeInOut'], [1.2, S.victory, 'easeInOut']], { loop: true }));
+
+// ===== CUSTOM ATTACK CLIPS (moves that aren't a simple wind-up -> swing)
+const hitEvents = (d, extra = []) => {
+  const ev = [{ t: d.startup, name: 'hitboxOn' }, { t: d.startup + d.active, name: 'hitboxOff' }, ...extra];
+  for (let i = 1; i < (d.hits ?? 1); i++) ev.push({ t: d.startup + (d.active * i) / d.hits, name: 'hitReset' });
+  return ev;
+};
+{ // SPEAR pole-vault kick: plant the spear, swing up over it, kick with both feet
+  const d = C.ATTACKS.sp_vault, s = d.startup, a = d.active, T = s + a + d.recovery;
+  add(clip('sp_vault', [
+    [0, S.stance], [s * 0.45, S.vault_plant, 'easeOut'], [s, S.vault_up, 'easeOut'], [s + a, S.vault_kick, 'easeOut'],
+    [s + a + 0.15, pose({ ...S.vault_kick, hipsY: 0.3 }), 'linear'], [s + a + 0.3, S.jump_crouch, 'easeIn'], [T, S.stance, 'easeInOutCubic'],
+  ], { ik: 0, events: hitEvents(d, [{ t: s + a + 0.3, name: 'land' }]) }));
+}
+{ // DAGGERS backflip slash: slash upward while flipping backward
+  const d = C.ATTACKS.dg_backflip, s = d.startup, a = d.active, T = s + a + d.recovery;
+  add(clip('dg_backflip', [
+    [0, S.stance], [s, pose({ ...S.rising_windup, hipsY: -0.4 }), 'easeOut'],
+    [s + a, pose({ ...S.rising_end, ...S.tuckLegs, hipsRotX: -Math.PI * 0.9, hipsY: 0.5 }), 'easeOut'],
+    [s + a + 0.2, pose({ ...S.tuck, hipsRotX: -Math.PI * 1.7, hipsY: 0.35 }), 'linear'],
+    [s + a + 0.32, pose({ hipsRotX: -Math.PI * 2, hipsY: -0.3, lKnee: 1.0, rKnee: 1.0 }), 'easeOut'],
+    [T, pose({ hipsRotX: -Math.PI * 2 }), 'easeInOutCubic'],
+  ], { ik: 0, events: hitEvents(d, [{ t: s + a + 0.32, name: 'land' }]) }));
+}
+{ // DAGGERS flurry: four quick alternating cuts
+  const d = C.ATTACKS.dg_flurry, s = d.startup, a = d.active, T = s + a + d.recovery, q = a / 4;
+  add(clip('dg_flurry', [
+    [0, S.stance], [s, S.flurry_b, 'easeOut'], [s + q, S.flurry_a, 'easeInOut'], [s + 2 * q, S.flurry_b, 'easeInOut'],
+    [s + 3 * q, S.flurry_a, 'easeInOut'], [s + a, S.dg_5_end, 'easeOut'], [T, S.stance, 'easeInOutCubic'],
+  ], { chain: true, events: hitEvents(d) }));
+}
+{ // KATANA cross slash: two diagonal cuts that make an X
+  const d = C.ATTACKS.kt_cross, s = d.startup, a = d.active, T = s + a + d.recovery;
+  add(clip('kt_cross', [
+    [0, S.stance], [s, S.cross_a, 'easeOut'], [s + a * 0.45, S.cross_b, 'easeInOutCubic'], [s + a * 0.55, S.cross_c, 'easeInOut'],
+    [s + a, S.cross_d, 'easeInOutCubic'], [s + a + d.recovery * 0.5, beyond(S.cross_c, S.cross_d, 0.1), 'easeOut'], [T, S.stance, 'easeInOutCubic'],
+  ], { chain: true, events: hitEvents(d) }));
+}
+{ // spinning heel kick (combo branch)
+  const d = C.ATTACKS.br_heel, s = d.startup, a = d.active, T = s + a + d.recovery;
+  add(clip('br_heel', [
+    [0, S.stance], [s, S.heel_windup, 'easeOut'], [s + a, S.heel_end, 'easeOut'],
+    [s + a + d.recovery * 0.5, pose({ ...S.heel_end, rHip: -0.6, rKnee: 0.8, hipsY: -0.2 }), 'easeInOut'], [T, pose({ hipsYaw: Math.PI * 2 }), 'easeInOutCubic'],
+  ], { ik: 0, events: hitEvents(d, [{ t: s + a + 0.2, name: 'footstep' }]) }));
+}
+{ // jump + plunging strike (in the air)
+  const d = C.ATTACKS.jump_slash, s = d.startup, a = d.active, T = s + a + d.recovery;
+  add(clip('jump_slash', [
+    [0, S.jump_air], [s, S.plunge_up, 'easeOut'], [s + a, S.plunge_down, 'easeIn'],
+    [s + a + 0.1, pose({ ...S.plunge_down, hipsY: -0.45, lKnee: 1.3, rKnee: 1.2 }), 'easeOut'], [T, S.stance, 'easeInOutCubic'],
+  ], { ik: 0, events: hitEvents(d) }));
+  add(clip('jump', [[0, S.jump_crouch], [0.1, S.jump_air, 'easeOut'], [0.6, pose({ ...S.jump_air, torsoX: 0.1 }), 'easeInOut']], { ik: 0 }));
+  add(clip('juggle', [[0, S.juggle1], [0.35, S.juggle2, 'easeInOut'], [0.7, S.juggle1, 'easeInOut']], { loop: true, ik: 0 }));
+  add(clip('enchant', [[0, S.stance], [0.15, S.enchant1, 'easeOut'], [C.ENCHANT.castTime * 0.75, S.enchant2, 'easeInOut'], [C.ENCHANT.castTime + 0.1, S.stance, 'easeInOutCubic']],
+    { events: [{ t: C.ENCHANT.castTime * 0.6, name: 'enchant' }] }));
+}
 
 // ----- super move: opener (must connect), then the 4-hit sequence per theme
 {

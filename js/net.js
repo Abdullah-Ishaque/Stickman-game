@@ -27,7 +27,7 @@ const TEAMS = ['blue', 'red', 'spec'];
 // Room codes avoid letters that are easy to confuse (O/0, I/1)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // buttons that are "pressed once" (must never be lost between network packets)
-const EDGE_KEYS = ['light', 'heavy', 'dodge', 'cast', 'switchTarget', 'super', 'finisher', 'kick', 'grab', 'taunt'];
+const EDGE_KEYS = ['light', 'heavy', 'dodge', 'cast', 'switchTarget', 'super', 'finisher', 'kick', 'grab', 'taunt', 'jump', 'enchant'];
 const makeCode = () => Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
 
 // =============================================================================
@@ -43,7 +43,8 @@ export class RemoteController {
   receive(inp) {
     if (inp.seq != null) this.lastSeq = inp.seq;
     for (const k of EDGE_KEYS) if (inp[k]) this.edges[k] = true;
-    this.latest = { ...this.latest, ...inp, light: false, heavy: false, dodge: false, cast: false, switchTarget: false, super: false, finisher: false, kick: false, grab: false, taunt: false };
+    if (inp.heavy) this.edges.heavyLevel = inp.heavyLevel;
+    this.latest = { ...this.latest, ...inp, light: false, heavy: false, dodge: false, cast: false, switchTarget: false, super: false, finisher: false, kick: false, grab: false, taunt: false, jump: false, enchant: false };
   }
   getInput() {
     this.ackSeq = this.lastSeq;            // tells the guest which input we've used (prediction)
@@ -265,7 +266,8 @@ export class Net {
     if (!this.pendingInput) this.pendingInput = { ...input };
     else {
       for (const k of EDGE_KEYS) this.pendingInput[k] ||= input[k];
-      for (const k of ['moveX', 'moveZ', 'sprint', 'blockHeld', 'aimYaw', 'lockOn']) this.pendingInput[k] = input[k];
+      for (const k of ['moveX', 'moveZ', 'sprint', 'blockHeld', 'aimYaw', 'lockOn', 'charge']) this.pendingInput[k] = input[k];
+      if (input.heavy) this.pendingInput.heavyLevel = input.heavyLevel;
     }
     this.sendTimer -= dt;
     if (this.sendTimer > 0) return;

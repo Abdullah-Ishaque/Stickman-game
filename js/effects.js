@@ -466,6 +466,8 @@ export class SwordTrail {
 // handleFx — plays one game event (sound + particles + popup text).
 // Runs on the host AND on every online guest.
 // =============================================================================
+const SPELL_PARTICLE = { fireball: 'fire', ice: 'ice', lightning: 'electric', wind: 'wind', earth: 'dust', shadow: 'shadow', heal: 'heal', gravity: 'gravity', shield: 'arcane' };
+
 export function handleFx(game, name, d) {
   const fx = game.effects;
   const f = d.id != null ? game.getFighter(d.id) : null;
@@ -666,6 +668,54 @@ export function handleFx(game, name, d) {
     case 'hazardWarn': case 'hazardBoom': case 'pillarCrack': case 'pillarBreak': case 'ringOut':
       hazardFx(game, name, d);
       break;
+    // ---- new moves
+    case 'land':
+      fx.emit('dust', d.x, 0.1, d.z, d.hard ? 24 : 8, d.hard ? 0.9 : 0.4);
+      if (d.hard) { fx.ring(d.x, 0.06, d.z, 0xd8c8b0, 1.8, 0.3); audio.play('rumble', d); }
+      break;
+    case 'launch':
+      fx.emit('dust', d.x, 0.2, d.z, 20, 0.6, { x: 0, y: 3, z: 0 });
+      fx.burstLines(d.x, 1, d.z, 0xffffff, 10, 1.2);
+      game.ui?.popup(f, 'LAUNCH!', '#99ddff', true);
+      audio.play('wind', d);
+      break;
+    case 'shock': // greatsword smash / plunging strike: the floor cracks
+      fx.ring(d.x, 0.06, d.z, 0xffd8a0, d.small ? 1.8 : 3.2, 0.4);
+      fx.emit('dust', d.x, 0.15, d.z, d.small ? 20 : 45, d.small ? 0.8 : 1.6);
+      fx.emit('spark', d.x, 0.2, d.z, 14, 0.5);
+      fx.decal(d.x, d.z, 0x0b0907, d.small ? 0.7 : 1.2, 6, 0.6);
+      audio.play('rumble', d); audio.play('explode', d);
+      if (involvesMe || !local || Math.hypot(local.pos.x - d.x, local.pos.z - d.z) < 6) game.shake(d.small ? 0.2 : 0.4);
+      break;
+    case 'iai': // katana quick-draw: a glint at the sheath, then the flash
+      if (f) { const h = f.skel.worldPos('rHand'); fx.hitFlash(h.x, h.y, h.z, 1.6, 0xffffff); fx.emit('bigSpark', h.x, h.y, h.z, 8, 0.1); }
+      audio.play('parry', f ? { x: f.pos.x, z: f.pos.z } : null);
+      break;
+    case 'iaiHit':
+      fx.burstLines(d.x, d.y, d.z, 0xffffff, 28, 2.2);
+      fx.flash(d.x, d.y, d.z, 0xffffff, 35, 0.2);
+      game.ui?.popup(f, 'IAIDO!', '#ffffff', true);
+      if (involvesMe) game.ui?.impactFrame(0.08);
+      break;
+    case 'riposte':
+      fx.emit('bigSpark', d.x, d.y, d.z, 30, 0.2);
+      fx.burstLines(d.x, d.y, d.z, 0xffee88, 18, 1.6);
+      game.ui?.popup(f, 'RIPOSTE!', '#ffee66', true);
+      if (involvesMe) { game.shake(0.35); game.ui?.impactFrame(0.07); }
+      break;
+    case 'enchant': {
+      const spell = d.spell && SPELL_PARTICLE[d.spell];
+      if (f && spell) {
+        const seg = f.skel.swordSegment();
+        for (let i = 0; i < 20; i++) {
+          const k = i / 19;
+          fx.emit(spell, seg.hilt.x + (seg.tip.x - seg.hilt.x) * k, seg.hilt.y + (seg.tip.y - seg.hilt.y) * k, seg.hilt.z + (seg.tip.z - seg.hilt.z) * k, 2, 0.08);
+        }
+      }
+      audio.play('chime', f ? { x: f.pos.x, z: f.pos.z } : null);
+      game.ui?.popup(f, 'ENCHANTED BLADE', '#ffcc66');
+      break;
+    }
     case 'counter':
       game.ui?.popup(f, 'COUNTER!', '#ffcc44', true);
       if (involvesMe) game.shake(0.2);

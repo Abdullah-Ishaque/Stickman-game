@@ -19,13 +19,28 @@ import { DUMMY_MODES } from './ai.js';
 const F = (s) => Math.round(s * 60);
 const DUMMY_LABELS = { stand: 'Stand', block: 'Block', parry: 'Parry', dodge: 'Dodge', fight: 'Fight back' };
 
-export const MOVE_LIST = [
-  ['Light combo', 'Click ×3', 'light1'], ['Crescent Cleave', 'Click, click, hold', 'cleave'], ['Heavy attack', 'Hold + release', 'heavy'],
-  ['Lunge Thrust', 'W + click', 'thrust'], ['Rising Slash', 'S + click', 'rising'], ['Whirlwind', 'A/D + click', 'spin'],
-  ['Dash Slash', 'Sprint + click', 'dash'], ['Push Kick', 'E', 'kick'], ['Leg Sweep', 'S + E', 'sweep'], ['Flying Kick', 'W + E', 'flykick'],
-  ['Grab & throw', 'G', null], ['Parry', 'Tap right click', null], ['Dodge roll', 'Space', null], ['Magic', 'Q', null],
-  ['Super move', 'V (full meter)', null], ['Taunt', 'X', null], ['Finisher', 'S W S + click', null],
-];
+// The move list for a weapon: [name, input, attack key or null]
+export function moveList(weapon) {
+  const W = CONFIG.WEAPON_MOVES[weapon];
+  const m = (slot) => W.moves[slot] ?? slot;
+  const rows = W.combo.map((k, i) => [CONFIG.ATTACKS[k].name ?? `Light ${i + 1}`, i === 0 ? 'Click' : `Click ×${i + 1}`, k]);
+  return [
+    ...rows,
+    [null, 'Hold + release (longer = Lv 2 / Lv 3)', m('heavy')],
+    [null, 'W + click', m('thrust')], [null, 'S + click (launcher)', m('rising')], [null, 'A/D + click', m('spin')], [null, 'Sprint + click', 'dash'],
+    [null, 'Combo, then hold', m('cleave')],
+    ['— Combo branches —', '', null],
+    [null, '2+ hits, then E', 'br_heel'], [null, '2+ hits, then W + click', 'br_pierce'], [null, '2+ hits, then S + click', 'br_rise'],
+    ['— Air & ground —', '', null],
+    [null, 'Click near a launched enemy', 'air1'], [null, 'Click again', 'air2'], [null, 'Hold + release in the air', 'air_slam'],
+    [null, 'Click near a downed enemy', 'down_stab'], [null, 'Z (jump), then click', 'jump_slash'],
+    [null, 'Click right after a parry', 'riposte'],
+    ['— Kicks & other —', '', null],
+    [null, 'E', 'kick'], [null, 'S + E', 'sweep'], [null, 'W + E', 'flykick'],
+    ['Enchanted Blade', 'B (30 mana, 8 s)', null], ['Grab & throw', 'G', null], ['Parry', 'Tap right click', null],
+    ['Dodge roll', 'Space', null], ['Jump', 'Z', null], ['Magic', 'Q', null], ['Super move', 'V (full meter)', null], ['Finisher', 'S W S + click', null],
+  ].map(([name, input, atk]) => [name ?? CONFIG.ATTACKS[atk]?.name ?? atk, input, atk]);
+}
 
 export class Training {
   constructor(game) {
@@ -156,10 +171,12 @@ export class Training {
 
   buildMoveList() {
     const lf = this.game.localFighter;
-    const rows = MOVE_LIST.map(([name, input, atk]) => {
+    const rows = moveList(lf?.weapon ?? 'sword').map(([name, input, atk]) => {
       const d = atk && lf ? lf.atk(atk) : null;
       const fd = d ? `${F(d.startup)} / ${F(d.active)} / ${F(d.recovery)}` : '';
-      return `<tr><td>${name}</td><td><kbd>${input}</kbd></td><td>${d ? d.damage : ''}</td><td>${fd}</td></tr>`;
+      if (!input) return `<tr class="sec"><td colspan="4">${name}</td></tr>`;
+      const tags = d ? [d.launcher && 'launcher', d.armor && 'armor', d.hits > 1 && d.hits + ' hits', d.unblockable && 'unblockable', d.blade && 'off-hand'].filter(Boolean).join(', ') : '';
+      return `<tr><td>${name}${tags ? ` <small>(${tags})</small>` : ''}</td><td><kbd>${input}</kbd></td><td>${d ? d.damage : ''}</td><td>${fd}</td></tr>`;
     }).join('');
     this.moves.innerHTML = `<h3>Move list <span class="sub">(${CONFIG.WEAPONS[lf?.weapon ?? 'sword'].name} — press M to close)</span></h3>
       <table><tr><th>Move</th><th>Input</th><th>Dmg</th><th>Frames (start / active / recover)</th></tr>${rows}</table>`;

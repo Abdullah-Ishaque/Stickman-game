@@ -47,10 +47,14 @@ export function angleDiff(a, b) {
 // Our convention: yaw 0 looks toward +Z, forward = (sin yaw, cos yaw).
 export const yawTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
 
-const ATTACK_ORDER = ['light1', 'light2', 'light3'];
 // States where the fighter can't move or turn on its own
 const HELPLESS = new Set(['stunned', 'frozen', 'knockdown', 'stagger', 'superVictim', 'super', 'finishMe', 'throw', 'thrown', 'clash',
-  'finisherAct', 'finisherVictim', 'dead', 'erased']);
+  'finisherAct', 'finisherVictim', 'dead', 'erased', 'juggle', 'enchant']);
+// Attacks done in the air after a launched enemy
+export const AIR_ATTACKS = new Set(['air1', 'air2', 'air_slam']);
+// States where greatsword / spear users hold the weapon with BOTH hands
+const GRIP_STATES = new Set(['idle', 'move', 'block', 'parry', 'parryRecovery', 'attack', 'clash', 'superOpen']);
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3();
 
 let nextFighterId = 1;
 const _yawQ = new THREE.Quaternion();
@@ -208,6 +212,19 @@ export class Fighter {
     this.throwVictim = null;
     this.limbPrev = null;
     this.limbCur = null;
+    this.offPrev = null;                     // the left dagger's blade (twin daggers)
+    this.offCur = null;
+    this.airY = 0;                           // height above the floor (jumps, juggles)
+    this.airVel = 0;
+    this.juggleCount = 0;
+    this.slamDown = false;                   // being slammed out of the air
+    this.otgHit = false;                     // already stabbed while lying down (once per knockdown)
+    this.riposteUntil = -9;                  // game time until which an attack becomes a Riposte
+    this.enchantTime = 0;                    // Enchanted Blade seconds left
+    this.charge = 0;                         // how long the attack button is held (heavy charge glow)
+    this.heavyLevel = 1;
+    this.attackLevel = 1;                    // charge level of the current heavy
+    this.gripW = 0;
     this.vibrate = 0;                        // hit-stop shake (victim)
     this.fallVel = null;                     // ring-out: flying off the roof
     this.root.visible = true;
@@ -230,6 +247,7 @@ export class Fighter {
   atk(name = this.attack) { return weaponAttack(name, this.weapon); }
 
   setState(s) {
+    if (s === 'knockdown') this.otgHit = false;
     this.state = s;
     this.stateTime = 0;
     this.hitbox = false;
@@ -247,7 +265,15 @@ export class Fighter {
     return this.cooldown <= 0 && this.mana >= s.mana;
   }
 
-  bufferAction(a) { this.buffered = a; this.bufferTime = CONFIG.INPUT_BUFFER; }
+  bufferAction(a) {
+    this.buffered = a;
+    this.bufferTime = CONFIG.INPUT_BUFFER;
+    // pressed during a swing: remember it until the swing can chain (slow weapons!)
+    if (this.state === 'attack') {
+      const d = this.atk();
+      if (d) this.bufferTime = Math.max(this.bufferTime, d.startup + d.active + d.recovery - this.stateTime + 0.1);
+    }
+  }
 
   // ===========================================================================
   // update — the brain. Runs on the host / offline only.
@@ -271,7 +297,10 @@ export class Fighter {
       // WHICH sword technique? Decided by the direction held when you click
       this.bufferTech = input.technique ?? this.pickTechnique(input);
     }
-    if (input.heavy) this.bufferAction('heavy');
+    if (input.heavy) { this.bufferAction('heavy'); this.heavyLevel = input.heavyLevel ?? 1; }
+    if (input.enchant) this.bufferAction('enchant');
+    if (input.jump) this.bufferAction('jump');
+    this.charge = input.charge ?? 0;
     if (input.dodge) this.bufferAction('dodge');
     if (input.cast) this.bufferAction('cast');
     if (input.super) this.bufferAction('super');
@@ -301,6 +330,17 @@ export class Fighter {
       }
 
       case 'attack': this.updateAttack(dt, game); break;
+
+      case 'jump':                    // in the air: steer a little, attack = Plunging Strike
+        moveScale = 0.6;
+        if (this.buffered === 'light' || this.buffered === 'heavy') { this.buffered = null; this.startAttack('jump_slash', game); }
+        break;
+      case 'juggle':                  // launched: helpless until we hit the floor (see airPhysics)
+        if (this.stateTime > 4) { this.setState('knockdown'); this.stateTime = CONFIG.KNOCKDOWN.air; this.airY = 0; }
+        break;
+      case 'enchant':
+        if (this.stateTime >= CONFIG.ENCHANT.castTime + 0.1) this.setState('idle');
+        break;
 
       case 'superOpen': {
         const o = CONFIG.SUPER.OPENER;
@@ -433,7 +473,22 @@ export class Fighter {
       return true;
     }
     if (dodgeOnly) return false;
-    if (a === 'kick') return this.startAttack(this.bufferTech || 'kick', game);
+    if (a === 'jump') {
+      this.setState('jump');
+      this.airVel = CONFIG.AIR.jump;
+      this.airY = 0.01;
+      game.fx('sound', { name: 'dodge', x: this.pos.x, z: this.pos.z });
+      return true;
+    }
+    if (a === 'enchant') {
+      const E = CONFIG.ENCHANT;
+      if (this.mana < E.mana) { game.fx('popup', { id: this.id, text: 'No mana', color: '#66aaff', small: true, onlyOwner: true }); return false; }
+      if (this.enchantTime > 0) return false;
+      this.setState('enchant');
+      game.fx('sound', { name: 'charge', x: this.pos.x, z: this.pos.z });
+      return true;
+    }
+    if (a === 'kick') return this.startAttack(this.resolve(this.bufferTech || 'kick', game), game);
     if (a === 'grab') {
       if (this.stamina < CONFIG.THROW.stamina) return false;
       this.useStamina(CONFIG.THROW.stamina);
@@ -458,7 +513,32 @@ export class Fighter {
       game.fx('sound', { name: 'charge', x: this.pos.x, z: this.pos.z });
       return true;
     }
-    return this.startAttack(a === 'heavy' ? 'heavy' : (this.bufferTech || 'light1'), game);
+    const slot = a === 'heavy' ? 'heavy' : (this.bufferTech || 'light1');
+    return this.startAttack(this.resolve(slot, game), game, false, a === 'heavy' ? this.heavyLevel : 1);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Which attack does this button press become? A SLOT ('light1', 'heavy',
+  // 'thrust', 'rising', 'spin', 'dash', 'kick'…) turns into a real move:
+  //   1. right after a parry          -> Riposte
+  //   2. enemy launched into the air  -> air attacks (you leap after them)
+  //   3. enemy lying on the floor     -> Downward Stab
+  //   4. otherwise                    -> your WEAPON's version of that move
+  // ---------------------------------------------------------------------------
+  resolve(slot, game) {
+    const kick = ['kick', 'sweep', 'flykick'].includes(slot);
+    const t = this.target;
+    const d = t ? Math.hypot(t.pos.x - this.pos.x, t.pos.z - this.pos.z) : 99;
+    if (!kick && (game.time ?? 0) < this.riposteUntil) { this.riposteUntil = -9; return 'riposte'; }
+    if (!kick && t?.state === 'juggle' && d < 3.4) {
+      if (slot === 'heavy') return 'air_slam';
+      return this.state === 'attack' && this.attack === 'air1' ? 'air2' : 'air1';
+    }
+    const K = CONFIG.KNOCKDOWN;
+    if (!kick && slot !== 'heavy' && t?.state === 'knockdown' && !t.otgHit && d < 2.4 &&
+        t.stateTime >= K.air - 0.1 && t.stateTime < K.air + K.ground - 0.05) return 'down_stab';
+    const W = CONFIG.WEAPON_MOVES[this.weapon];
+    return W.moves[slot] ?? (slot === 'light1' ? W.combo[0] : slot);
   }
 
   // Kick from the direction you hold while pressing E:
@@ -481,16 +561,21 @@ export class Fighter {
     return 'light1';
   }
 
-  startAttack(name, game, free = false) {
+  startAttack(name, game, free = false, level = 1) {
     const def = this.atk(name);
-    if (free) this.stamina += def.stamina; // free attack (e.g. after Shadow Step)
-    if (this.stamina < def.stamina) {
+    if (!def) return false;
+    const cost = def.stamina * (1 + 0.25 * (level - 1));     // charged heavies cost a bit more
+    if (free) this.stamina += cost; // free attack (e.g. after Shadow Step)
+    if (this.stamina < cost) {
       game.fx('popup', { id: this.id, text: 'No stamina', color: '#ffcc33', small: true, onlyOwner: true });
       return false;
     }
-    this.useStamina(def.stamina);
+    this.useStamina(cost);
     this.setState('attack');
     this.attack = name;
+    this.attackLevel = level;
+    if (level >= 2) game.fx('popup', { id: this.id, text: level >= 3 ? 'MAX CHARGE!' : 'CHARGED', color: level >= 3 ? '#ff5533' : '#ffaa33', small: level < 3 });
+    if (def.air || name === 'jump_slash') this.airVel = 0;
     this.attackPhase = 'startup';
     this.attackSerial = (this.attackSerial || 0) + 1; // lets the AI tell attacks apart
     this.hitSet.clear();
@@ -514,21 +599,42 @@ export class Fighter {
     }
     if (phase === 'startup' || phase === 'active') this.rootMotion(def.rootMotion / a2, dt);
 
+    // AIR CANCEL: after a launcher (or an air slash) connects, attacking again skips
+    // the rest of the recovery so you can leap after the enemy while they're still up
+    const b = this.buffered, tg = this.target;
+    if (phase === 'recovery' && (b === 'light' || b === 'heavy') && tg?.state === 'juggle' &&
+        Math.hypot(tg.pos.x - this.pos.x, tg.pos.z - this.pos.z) < 3.4 &&
+        (def.launcher || (AIR_ATTACKS.has(this.attack) && this.attack !== 'air_slam'))) {
+      this.buffered = null;
+      const air = AIR_ATTACKS.has(this.attack);
+      const next = b === 'heavy' || this.attack === 'air2' ? 'air_slam' : air ? 'air2' : 'air1';
+      if (this.startAttack(next, game)) return;
+    }
     if (phase === 'recovery' && this.buffered === 'dodge' && t > a2 + def.recovery * 0.4) {
       this.tryAction(game, true);
       return;
     }
-    if (phase === 'done') {
-      // COMBO: a light attack queued during this attack chains into the next one
-      // (light, light, HEAVY branches into the Crescent Cleave)
-      const idx = ATTACK_ORDER.indexOf(this.attack);
-      if (this.buffered === 'light' && idx >= 0 && idx < 2) {
-        this.buffered = null;
-        if (!this.startAttack(ATTACK_ORDER[idx + 1], game)) this.setState('idle');
-      } else if (this.buffered === 'heavy' && idx >= 0 && idx < 2) {
-        this.buffered = null;
-        if (!this.startAttack('cleave', game)) this.setState('idle');
-      } else this.setState('idle');
+    // combos can continue from the second half of the recovery (snappier than waiting)
+    const chainable = ['light', 'heavy', 'kick', 'grab'].includes(this.buffered) && phase === 'recovery' && t > a2 + def.recovery * 0.45;
+    if (phase === 'done' || chainable) {
+      // COMBO: a button queued during this attack chains into the next move.
+      //   light -> next hit of your weapon's combo     heavy -> Crescent Cleave
+      //   W + light (2nd hit on) -> Piercing Finale     S + light -> Launcher
+      //   kick (2nd hit on) -> Spinning Heel Kick       grab -> cancel into a grab
+      //   in the air: light -> next air slash, heavy -> Meteor Slam
+      const W = CONFIG.WEAPON_MOVES[this.weapon], combo = W.combo;
+      const idx = combo.indexOf(this.attack);
+      const b = this.buffered, tech = this.bufferTech;
+      const next = (name) => { this.buffered = null; if (!this.startAttack(name, game)) this.setState('idle'); };
+      if (AIR_ATTACKS.has(this.attack) && this.attack !== 'air_slam' && (b === 'light' || b === 'heavy') && this.target?.state === 'juggle') {
+        next(b === 'heavy' || this.attack === 'air2' ? 'air_slam' : 'air2');
+      } else if (idx >= 0 && b === 'kick' && idx >= 1) next('br_heel');
+      else if (idx >= 0 && b === 'grab') { this.setState('idle'); this.buffered = 'grab'; this.tryAction(game); }
+      else if (idx >= 0 && b === 'light' && idx >= 1 && tech === 'thrust') next('br_pierce');
+      else if (idx >= 0 && b === 'light' && idx >= 1 && tech === 'rising') next('br_rise');
+      else if (idx >= 0 && b === 'light' && idx < combo.length - 1) next(combo[idx + 1]);
+      else if (idx >= 0 && b === 'heavy' && idx < combo.length - 1) next(W.moves.cleave ?? 'cleave');
+      else if (phase === 'done') this.setState('idle');
     }
   }
 
@@ -559,6 +665,7 @@ export class Fighter {
     if (this.staminaDelay <= 0 && this.alive) this.stamina = Math.min(CONFIG.MAX_STAMINA, this.stamina + CONFIG.STAMINA_REGEN * dt);
     if (this.alive) this.mana = Math.min(CONFIG.MAX_MANA, this.mana + CONFIG.MANA_REGEN * dt);
     this.cooldown = Math.max(0, this.cooldown - dt);
+    this.enchantTime = Math.max(0, this.enchantTime - dt);
     this.parryLockout = Math.max(0, this.parryLockout - dt);
     this.stunTime = Math.max(0, this.stunTime - dt);
     this.freezeTime = Math.max(0, this.freezeTime - dt);
@@ -589,7 +696,48 @@ export class Fighter {
   }
 
   // Walking, turning, knockback and collisions.
+  // JUMPS & JUGGLES: height above the floor with simple gravity
+  airPhysics(dt, game) {
+    const st = this.state, A = CONFIG.AIR;
+    const atkAir = st === 'attack' && (AIR_ATTACKS.has(this.attack) || this.attack === 'jump_slash');
+    const plunging = atkAir && (this.attack === 'air_slam' || this.attack === 'jump_slash');
+    const hover = atkAir && (plunging ? this.attackPhase === 'startup' : this.attackPhase !== 'recovery');
+    if (hover) {
+      // hang in the air next to the juggled enemy while slashing
+      const t = this.target;
+      const want = t?.state === 'juggle' ? Math.max(0.5, t.airY - 0.15) : Math.max(this.airY, 0.4);
+      this.airY += (want - this.airY) * (1 - Math.exp(-14 * dt));
+      this.airVel = 0;
+      return;
+    }
+    if (this.airY <= 0 && this.airVel <= 0) return;
+    if (plunging && this.attackPhase === 'active') this.airVel = Math.min(this.airVel, -16);
+    this.airVel -= A.gravity * dt;
+    this.airY += this.airVel * dt;
+    if (this.airY <= 0) {
+      const impact = this.airVel;
+      this.airY = 0;
+      this.airVel = 0;
+      this.onLand(game, impact);
+    }
+  }
+
+  onLand(game, impact) {
+    game.fx('land', { id: this.id, x: this.pos.x, z: this.pos.z, hard: impact < -12 });
+    if (this.state === 'juggle') {
+      if (this.slamDown) {                      // smashed into the floor: extra damage + bounce
+        this.slamDown = false;
+        game.fx('slam', { id: this.id, x: this.pos.x, z: this.pos.z });
+        dealDamage(game, this, CONFIG.AIR.slamDamage, { noReact: true, noScale: true });
+      }
+      if (this.alive && this.state === 'juggle') { this.setState('knockdown'); this.stateTime = CONFIG.KNOCKDOWN.air; }
+      this.juggleCount = 0;
+    } else if (this.state === 'jump') this.setState('idle');
+    else if (this.state === 'attack' && this.attack === 'jump_slash') game.fx('shock', { x: this.pos.x, z: this.pos.z, small: true });
+  }
+
   physics(dt, game, moveScale, input) {
+    this.airPhysics(dt, game);
     const helpless = HELPLESS.has(this.state);
     let desired = new THREE.Vector3();
     this.sprinting = false;
@@ -739,6 +887,9 @@ export class Fighter {
         return loop('stunned');
       case 'finishMe': return loop('dazed');
       case 'fallen': return ['knockdown', Math.min(t, 0.3), A.BLEND_FAST];
+      case 'jump': return ['jump', t, A.BLEND_FAST];
+      case 'juggle': return loop('juggle');
+      case 'enchant': return ['enchant', t, A.BLEND_FAST];
       case 'finisherVictim': return loop(this.fxFloat ? 'float' : 'dazed');
       case 'finisherAct': return ['fin_' + this.theme, t, A.BLEND];
       default: return loop('stance');
@@ -755,6 +906,18 @@ export class Fighter {
         if (isHost && this.state === 'cast' && !this.castDone) { this.castDone = true; castSpell(game, this); }
         break;
       case 'superHit': if (isHost && this.state === 'super') superHit(game, this, e.index); break;
+      case 'hitReset': if (isHost) this.hitSet.clear(); break;       // multi-hit moves hit again
+      case 'groundShock':                                            // greatsword smash cracks the floor
+        if (isHost) { const f = this.forward(); game.fx('shock', { x: this.pos.x + f.x * 1.6, z: this.pos.z + f.z * 1.6 }); }
+        break;
+      case 'iaiFlash': if (isHost) game.fx('iai', { id: this.id }); break;
+      case 'enchant':
+        if (isHost && this.state === 'enchant' && this.enchantTime <= 0 && this.mana >= CONFIG.ENCHANT.mana) {
+          this.mana -= CONFIG.ENCHANT.mana;
+          this.enchantTime = CONFIG.ENCHANT.time;
+          game.fx('enchant', { id: this.id, spell: this.spell });
+        }
+        break;
       case 'superPre': if (isHost && this.state === 'super') superPre(game, this, e.index); break;
       case 'leadStep': { // plant the lead (left) foot further forward
         const f = this.forward();
@@ -871,7 +1034,9 @@ export class Fighter {
     this.root.updateMatrixWorld(true);
 
     // ---- FOOT IK: keep feet planted (blends off for flips, knockdowns, running)
-    const wantIK = (st === 'dead' || st === 'frozen') ? 0 : this.animator.ik;
+    const wantIK = (st === 'dead' || st === 'frozen' || this.airY > 0.05) ? 0 : this.animator.ik;
+    if (this.wasAir && this.airY <= 0.05) this.feet.snap(this.pos, this.yaw);   // landed: re-plant the feet
+    this.wasAir = this.airY > 0.05;
     this.ikWeight = lerp(this.ikWeight, wantIK, 1 - Math.exp(-15 * Math.max(dt, 0.001)));
     this.feet.update(dt, this.pos, this.yaw, this.velVis);
     if (this.ikWeight > 0.01) {
@@ -888,6 +1053,19 @@ export class Fighter {
         setWorldRotation(foot, _yawQ, this.ikWeight);   // keep the foot flat on the floor
       }
       this.root.updateMatrixWorld(true);
+    }
+
+    // ---- TWO-HANDED GRIP: greatsword & spear users put the LEFT hand on the
+    // weapon too (arm IK pulls the hand onto the grip / shaft)
+    const twoHand = (this.weapon === 'greatsword' || this.weapon === 'spear') && GRIP_STATES.has(st) && !(st === 'attack' && this.atk()?.limb);
+    this.gripW = lerp(this.gripW, twoHand ? 1 : 0, 1 - Math.exp(-12 * Math.max(dt, 0.001)));
+    if (this.gripW > 0.02) {
+      const B = this.skel.bones;
+      const target = this.skel.sword.localToWorld(_v1.set(0, 0, this.weapon === 'spear' ? 0.5 : -0.13));
+      const pole = B.chest.getWorldPosition(_v2).addScaledVector(this.forward(), 0.4);
+      pole.y -= 1.2;                                   // elbow points down
+      solveTwoBone(B.lUpperArm, B.lForearm, B.lHand, target, pole, this.gripW);
+      B.lUpperArm.updateWorldMatrix(false, true);
     }
   }
 
@@ -935,6 +1113,25 @@ export class Fighter {
     const seg = this.skel.swordSegment();
     this.swordPrev = this.swordCur ?? { hilt: seg.hilt.clone(), tip: seg.tip.clone() };
     this.swordCur = seg;
+    if (this.skel.offhand) {
+      const os = this.skel.offhandSegment();
+      this.offPrev = this.offCur ?? { hilt: os.hilt.clone(), tip: os.tip.clone() };
+      this.offCur = os;
+    }
+    // ---- BLADE GLOW: charging a heavy, a max-charge swing, or an Enchanted Blade
+    const lv = this.charge >= CONFIG.HEAVY_LEVELS[2] ? 3 : this.charge >= CONFIG.HEAVY_LEVELS[1] ? 2 : this.charge >= CONFIG.HEAVY_LEVELS[0] ? 1 : 0;
+    const swingLv = st === 'attack' ? this.attackLevel : 0;
+    const enchanted = this.enchantTime > 0;
+    const elemColor = CONFIG.SPELLS[this.spell].color;
+    let glow = 0.06, glowColor = this.color;
+    if (enchanted) { glow = 0.9 + 0.3 * Math.sin(performance.now() / 90); glowColor = elemColor; }
+    if (lv || swingLv >= 2) {
+      const L = Math.max(lv, swingLv);
+      glow = Math.max(glow, L === 3 ? 2.2 + Math.sin(performance.now() / 40) * 0.6 : L === 2 ? 1.2 : 0.5);
+      glowColor = L === 3 ? 0xff4422 : enchanted ? elemColor : 0xffaa33;
+    }
+    this.skel.swordMat.emissive.set(glowColor);
+    this.skel.swordMat.emissiveIntensity = glow;
     // the right foot as a "blade" for kicks: knee -> toe
     const knee = this.skel.worldPos('rShin');
     const toe = this.skel.bones.rFoot.localToWorld(new THREE.Vector3(0, -0.03, 0.16));
@@ -949,7 +1146,19 @@ export class Fighter {
     } else if (st === 'super' || st === 'superOpen' || st === 'finisherAct') swinging = true;
     // during a super the blade trail takes the color of your magic power
     const powerColor = CONFIG.SPELLS[this.spell].color;
-    this.trail.update(dt, seg.hilt, seg.tip, swinging, st === 'super' || st === 'superOpen' || st === 'finisherAct' ? powerColor : this.color, this.attack === 'heavy' || st === 'super' ? 0.26 : 0.18);
+    // the trail gets WIDER and BRIGHTER on the fastest part of the swing
+    const tipSpeed = dt > 0 && this.swordPrev ? seg.tip.distanceTo(this.swordPrev.tip) / dt : 0;
+    const fast = clamp(tipSpeed / 14, 0.55, 1.9);
+    const heavyish = (st === 'attack' && (this.atk()?.hitStop !== 'light' || this.attackLevel > 1)) || st === 'super';
+    let trailColor = st === 'super' || st === 'superOpen' || st === 'finisherAct' || enchanted ? powerColor : this.color;
+    if (this.attackLevel >= 3 && st === 'attack') trailColor = 0xff4422;
+    if (fast > 1.3) trailColor = new THREE.Color(trailColor).lerp(new THREE.Color(0xffffff), (fast - 1.3) * 0.4).getHex();
+    this.trail.update(dt, seg.hilt, seg.tip, swinging, trailColor, (heavyish ? 0.26 : 0.18) * fast);
+    if (this.offCur) {
+      this.trail2 ??= new SwordTrail(game.scene, this.color);
+      const offSwing = swinging && ['left', 'both'].includes(this.atk()?.blade);
+      this.trail2.update(dt, this.offCur.hilt, this.offCur.tip, offSwing, trailColor, 0.16 * fast);
+    }
 
     // ---- particles
     const fx = game.effects;
@@ -978,6 +1187,12 @@ export class Fighter {
         const sp = CONFIG.SPELLS[this.spell];
         fx.emit(sp.particle, this.pos.x + (Math.random() - 0.5) * 0.9, 0.2 + Math.random() * 1.7, this.pos.z + (Math.random() - 0.5) * 0.9, 1, 0.1, { x: 0, y: 1.2, z: 0 });
       }
+      // Enchanted Blade: element particles stream off the blade
+      if (enchanted && Math.random() < dt * 40) {
+        const k = Math.random();
+        fx.emit(sp.particle, seg.hilt.x + (seg.tip.x - seg.hilt.x) * k, seg.hilt.y + (seg.tip.y - seg.hilt.y) * k, seg.hilt.z + (seg.tip.z - seg.hilt.z) * k, 1, 0.05);
+      }
+      if (lv === 3 && Math.random() < dt * 30) fx.emit('ember', seg.tip.x, seg.tip.y, seg.tip.z, 1, 0.1);
       if (this.healTime > 0 && Math.random() < dt * 30) {
         fx.emit('heal', this.pos.x + (Math.random() - 0.5) * 0.8, 0.2 + Math.random() * 1.6, this.pos.z + (Math.random() - 0.5) * 0.8, 1, 0.1);
       }
@@ -1001,13 +1216,23 @@ export class Fighter {
       const a = CONFIG.VICTIM_SHAKE * Math.min(1, this.vibrate / 0.1) * Math.sin(performance.now() * 0.09);
       jx = -Math.cos(this.yaw) * a; jz = Math.sin(this.yaw) * a;
     }
-    this.root.position.set(this.pos.x + jx, o.y, this.pos.z + jz);
+    this.root.position.set(this.pos.x + jx, o.y + (this.airY ?? 0), this.pos.z + jz);
     this.root.rotation.y = this.yaw + o.spin;
     this.root.scale.setScalar(o.scale * this.baseScale);
   }
 
   // The body capsule for hit tests: a line from feet to head + radius.
   capsule() {
+    const K = CONFIG.KNOCKDOWN;
+    // lying on the floor: the body is a HORIZONTAL capsule (head behind the feet)
+    if (this.state === 'knockdown' && this.stateTime >= K.air - 0.05 && this.stateTime < K.air + K.ground) {
+      const f = this.forward();
+      return { a: new THREE.Vector3(this.pos.x, 0.22, this.pos.z), b: new THREE.Vector3(this.pos.x - f.x * 1.3, 0.22, this.pos.z - f.z * 1.3), r: 0.3 };
+    }
+    if (this.state === 'juggle' || this.airY > 0.05) {
+      const y = this.airY;
+      return { a: new THREE.Vector3(this.pos.x, y + 0.2, this.pos.z), b: new THREE.Vector3(this.pos.x, y + 1.3, this.pos.z), r: 0.45 };
+    }
     const low = this.state === 'dodge' || this.state === 'knockdown' ? 0.7 : 0;
     return {
       a: new THREE.Vector3(this.pos.x, CONFIG.CAPSULE_BOTTOM, this.pos.z),
@@ -1038,13 +1263,15 @@ export class Fighter {
       stun: r(this.stunTime, 10), frz: r(this.freezeTime, 10),
       kb: r(this.knockedTime, 10), fl: r(this.flash), tg: this.target ? this.target.id : -1, lk: this.lockOn ? 1 : 0,
       ss: this.superSpell, dx: r(this.lastHitDir.x), dzz: r(this.lastHitDir.z), sh: r(this.shieldHp, 1), hl: r(this.healTime, 10),
-      sp: this.spell, ak: this.controller?.ackSeq,   // current power (bosses swap) + last input used (prediction)
+      sp: this.spell, ak: this.controller?.ackSeq,
+      ay: r(this.airY), ch: r(this.charge, 10), en: r(this.enchantTime, 10), al: this.attackLevel,   // current power (bosses swap) + last input used (prediction)
     };
   }
 
   applyNet(d, game) {
     if (!this.predicting && (!this.netTarget || Math.hypot(d.x - this.pos.x, d.z - this.pos.z) > 3)) { this.pos.set(d.x, 0, d.z); this.yaw = d.yaw; }
     if (d.sp) this.spell = d.sp;
+    this.airY = d.ay ?? 0; this.charge = d.ch ?? 0; this.enchantTime = d.en ?? 0; this.attackLevel = d.al ?? 1;
     this.netTarget = { x: d.x, z: d.z, yaw: d.yaw };
     this.hp = d.hp; this.stamina = d.st; this.mana = d.mp; this.cooldown = d.cd; this.meter = d.sm;
     if (d.s !== this.state && (d.s === 'idle' || this.state === 'dead')) {
@@ -1068,6 +1295,7 @@ export class Fighter {
   dispose() {
     this.game.scene.remove(this.root);
     this.trail.dispose();
+    this.trail2?.dispose();
     this.skel.dispose(this.game.scene);
     this.ribbons.forEach((r) => r.dispose());
     if (this.ragdoll) this.ragdoll.dispose();
