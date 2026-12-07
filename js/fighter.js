@@ -771,7 +771,8 @@ export class Fighter {
     this.kb.multiplyScalar(Math.exp(-CONFIG.KNOCKBACK_FRICTION * (slippery ? CONFIG.HAZARDS.ICE_FRICTION : 1) * dt));
 
     // turning
-    if (!helpless || this.state === 'finishMe') {
+    const disoriented = (this.disorientUntil ?? 0) > (game.time ?? 0);   // Shadow Step: can't find the attacker
+    if ((!helpless || this.state === 'finishMe') && !disoriented) {
       let want = null;
       if (this.state === 'dodge') want = Math.atan2(this.dodgeDir.x, this.dodgeDir.z);
       else if (this.lockOn && this.target) want = yawTo(this.pos, this.target.pos);

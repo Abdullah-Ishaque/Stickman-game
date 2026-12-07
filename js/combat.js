@@ -205,6 +205,12 @@ export function meleeHit(game, attacker, target, point) {
 
   // ---- CLEAN HIT
   let dmg = def.damage * (CONFIG.HEAVY_LEVEL_MULT[level] ?? 1);
+  // SHADOW STEP backstab: the first hit from behind right after the teleport
+  if ((attacker.backstabUntil ?? 0) > (game.time ?? 0) && !frontal) {
+    dmg *= CONFIG.SPELLS.shadow.backstab;
+    attacker.backstabUntil = 0;
+    game.fx('popup', { id: target.id, text: 'BACKSTAB!', color: '#bb88ff' });
+  }
   if (attacker.enchantTime > 0 && attacker.spell === 'earth') dmg *= 1.25;   // Stone blade hits harder
   let brutal = false;
   if (level >= 3 && (target.state === 'block' || target.state === 'parry') && frontal) {
@@ -410,7 +416,7 @@ export function enchantEffect(game, a, t, dmg) {
     case 'shadow': a.hp = Math.min(a.maxHp, a.hp + dmg * 0.3); break;            // life steal
     case 'heal': a.hp = Math.min(a.maxHp, a.hp + dmg * 0.25); break;
     case 'gravity': pushBack(t, a.pos, -0.8); break;                            // pulled toward you
-    case 'shield': a.shieldHp = Math.min(35, a.shieldHp + 4); a.shieldTime = Math.max(a.shieldTime, 4); break;
+    case 'shield': a.shieldHp = Math.min(24, a.shieldHp + 2); a.shieldTime = Math.max(a.shieldTime, 3); break;
   }
 }
 

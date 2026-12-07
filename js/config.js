@@ -172,32 +172,32 @@ export const CONFIG = {
   COMBO_GAP: 1.1,            // hits closer together than this count as one combo
   SPELLS: {
     fireball: {
-      name: 'Fireball', icon: '🔥', mana: 25, cooldown: 3,
+      name: 'Fireball', icon: '🔥', mana: 28, cooldown: 3,
       superName: 'Inferno Rush', finisherName: 'Burned to Ash',   // V super & finisher for this power
       castTime: 0.4, castRecovery: 0.25, color: 0xff7722, particle: 'fire',
-      speed: 22, damage: 15, radius: 0.35, lifetime: 2.5,
-      explosionRadius: 1.6, splashDamage: 5,      // small blast around the impact point
-      burnDps: 3, burnTime: 3, blockFactor: 0.5,
-      desc: 'Hurl a blazing fireball. 15 dmg + burn and a small explosion.',
+      speed: 22, damage: 13, radius: 0.35, lifetime: 2.5,
+      explosionRadius: 1.6, splashDamage: 4,      // small blast around the impact point
+      burnDps: 2.5, burnTime: 3, blockFactor: 0.5,
+      desc: 'Hurl a blazing fireball. 13 dmg + burn and a small explosion.',
     },
     ice: {
-      name: 'Frost Blades', icon: '❄️', mana: 35, cooldown: 8,
+      name: 'Frost Blades', icon: '❄️', mana: 35, cooldown: 10,
       superName: 'Glacial Requiem', finisherName: 'Shattered',   // V super & finisher for this power
       castTime: 0.55, castRecovery: 0.3, color: 0x88ddff, particle: 'ice',
       count: 5,                 // ice swords summoned behind you
       stagger: 0.09,            // seconds between each launch
-      speed: 26, damage: 6, radius: 0.25, lifetime: 2.0,
-      homing: 2.2,              // how strongly the blades curve toward the target (radians/s)
+      speed: 26, damage: 4, radius: 0.25, lifetime: 2.0,
+      homing: 1.6,              // how strongly the blades curve toward the target (radians/s)
       blockFactor: 0.4,
-      chillSlow: 0.3, chillTime: 3, hitsToFreeze: 3, freezeTime: 1,
+      chillSlow: 0.2, chillTime: 3, hitsToFreeze: 3, freezeTime: 0.8,
       desc: 'Summon 5 ice swords and fire them in a volley. Hits chill; 3 hits freeze.',
     },
     lightning: {
-      name: 'Thunder Bolt', icon: '⚡', mana: 30, cooldown: 6,
+      name: 'Thunder Bolt', icon: '⚡', mana: 30, cooldown: 5,
       superName: 'Wrath of Thunder', finisherName: 'Stormbound',   // V super & finisher for this power
       castTime: 0.5, castRecovery: 0.3, color: 0xaabbff, particle: 'electric',
       speed: 48, damage: 16, radius: 0.3, lifetime: 0.8,
-      stun: 0.6,
+      stun: 0.7,
       chainRange: 5, chainDamage: 8, chainStun: 0.3, // jumps to ONE more enemy nearby
       blockFactor: 0.5,
       desc: 'Throw a crackling spear of lightning. Stuns, and chains to a 2nd enemy.',
@@ -206,43 +206,45 @@ export const CONFIG = {
       name: 'Stone Spikes', icon: '🪨', mana: 30, cooldown: 7,
       superName: 'Titan Breaker', finisherName: 'Entombed',   // V super & finisher for this power
       castTime: 0.45, castRecovery: 0.35, color: 0xc8a060, particle: 'dust',
-      speed: 13, damage: 14, radius: 0.6, lifetime: 1.2, spikeEvery: 0.55, blockFactor: 0.5,
+      speed: 15, damage: 15, radius: 0.6, lifetime: 1.2, spikeEvery: 0.55, blockFactor: 0.5,
       desc: 'Slam the ground: rock spikes race along the floor and launch the target.',
     },
     shadow: {
-      name: 'Shadow Step', icon: '🌑', mana: 25, cooldown: 6,
+      name: 'Shadow Step', icon: '🌑', mana: 20, cooldown: 4.5,
       superName: 'Eclipse', finisherName: 'Swallowed by Shadow',   // V super & finisher for this power
       castTime: 0.25, castRecovery: 0.1, color: 0x9955ff, particle: 'shadow',
       range: 12, behind: 1.3,
-      desc: 'Vanish and reappear behind your target with a free slash.',
+      backstab: 1.6, backstabTime: 1.2,   // your next sword hit from behind does x1.6
+      disorient: 0.6,                     // the target loses track of you: can't turn this long
+      desc: 'Vanish behind your target with a free slash. They lose track of you, and your next hit from behind is a BACKSTAB (x1.6).',
     },
     heal: {
       name: 'Healing Light', icon: '💚', mana: 40, cooldown: 12,
       superName: 'Divine Judgment', finisherName: 'Purified',   // V super & finisher for this power
       castTime: 0.5, castRecovery: 0.3, color: 0x66ff99, particle: 'heal',
-      amount: 25, time: 2.5, allyRange: 5, allyFactor: 0.5,
-      desc: 'Heal 25 HP over 2.5 s, remove burn & chill, and heal nearby allies.',
+      amount: 23, time: 2.5, allyRange: 5, allyFactor: 0.5,
+      desc: 'Heal 23 HP over 2.5 s, remove burn & chill, and heal nearby allies.',
     },
     gravity: {
-      name: 'Gravity Well', icon: '🌀', mana: 35, cooldown: 10,
+      name: 'Gravity Well', icon: '🌀', mana: 30, cooldown: 7,
       superName: 'Event Horizon', finisherName: 'Singularity',   // V super & finisher for this power
       castTime: 0.45, castRecovery: 0.3, color: 0xaa44ff, particle: 'gravity',
-      speed: 11, radius: 0.4, lifetime: 0.9, wellTime: 2.2, wellRadius: 4, pull: 3.5, dps: 5, implode: 10, blockFactor: 1,
+      speed: 11, radius: 0.4, lifetime: 0.9, wellTime: 2.2, wellRadius: 4.5, pull: 6, dps: 9, implode: 17, blockFactor: 1,
       desc: 'Throw a dark orb that becomes a black hole: pulls enemies in, then implodes.',
     },
     shield: {
-      name: 'Arcane Barrier', icon: '🛡️', mana: 30, cooldown: 11,
+      name: 'Arcane Barrier', icon: '🛡️', mana: 32, cooldown: 14,
       superName: 'Arcane Overload', finisherName: 'Arcane Prison',   // V super & finisher for this power
       castTime: 0.3, castRecovery: 0.25, color: 0x66ccff, particle: 'arcane',
-      absorb: 35, duration: 6,
-      desc: 'A magic bubble that absorbs the next 35 damage (lasts 6 s).',
+      absorb: 18, duration: 5,
+      desc: 'A magic bubble that absorbs the next 18 damage (lasts 5 s).',
     },
     wind: {
-      name: 'Wind Blast', icon: '🌪️', mana: 20, cooldown: 6,
+      name: 'Wind Blast', icon: '🌪️', mana: 20, cooldown: 4,
       superName: 'Tempest Fury', finisherName: 'Gone with the Wind',   // V super & finisher for this power
       castTime: 0.3, castRecovery: 0.3, color: 0x66ffcc, particle: 'wind',
-      range: 6, angle: 70, knockbackDistance: 5, damage: 6,
-      desc: 'A sweeping gust that knocks enemies flat 5 m away. Deflects projectiles.',
+      range: 7, angle: 80, knockbackDistance: 3.5, damage: 15,
+      desc: 'A sweeping gust: 15 dmg, knocks enemies flat and pushes them away. Deflects projectiles.',
     },
   },
 

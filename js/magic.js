@@ -178,6 +178,8 @@ function shadowStep(game, f) {
   f.yaw = Math.atan2(t.pos.x - f.pos.x, t.pos.z - f.pos.z);
   f.kb.set(0, 0, 0);
   game.fx('shadow', { id: f.id, x: f.pos.x, z: f.pos.z, arrive: true });
+  f.backstabUntil = (game.time ?? 0) + s.backstabTime;   // next hit from behind = BACKSTAB
+  t.disorientUntil = (game.time ?? 0) + s.disorient;     // they lose track of you for a moment
   f.startAttack('light2', game, true); // a free quick slash into their back
 }
 

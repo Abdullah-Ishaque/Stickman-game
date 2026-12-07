@@ -76,7 +76,7 @@ export function superHit(game, attacker, index) {
   if (last) {
     // power bonuses on the finale
     if (spell === 'heal') attacker.hp = Math.min(attacker.maxHp, attacker.hp + 15);          // holy light heals you
-    if (spell === 'shield') { attacker.shieldHp = 20; attacker.shieldTime = 6; }             // arcane armor protects you
+    if (spell === 'shield') { attacker.shieldHp = 14; attacker.shieldTime = 5; }             // arcane armor protects you
     if (spell === 'fireball') { v.burnTime = 3; v.burnSource = attacker; }
     if (spell === 'ice') { v.chillTime = 3; v.chillStacks = 2; }
   }

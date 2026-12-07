@@ -60,6 +60,8 @@ Kicks don't change with the weapon. The numbers are in `CONFIG.ATTACKS`, `CONFIG
 - **Downward Stab:** attack an enemy lying on the floor (once per knockdown).
 - **Riposte:** attack right after a successful parry for an instant counter-thrust.
 - **Charged heavy:** hold attack longer. Level 2 (0.8 s) does ×1.35 damage. Level 3 (1.5 s) does ×1.8, can't be blocked, breaks guards, and makes the blade glow red. The charge bar shows the levels.
+- **Blade Wave:** while your blade is enchanted, press **B** again to fling a crescent slash in your element's color.
+  It flies about 12 m, cuts through every enemy in its path (9 damage + your element's effect), and costs 2 seconds of the enchant.
 - **Enchanted Blade** (B, 30 mana, 8 s): coat your sword in your magic element. Fire burns, ice chills, lightning stuns, wind pushes away, stone hits harder,
   shadow and healing light steal life, gravity pulls the enemy in, and the arcane barrier gives you a little shield per hit.
 - **Combo branches** (from the 2nd hit of a combo): **E** = Spinning Heel Kick (launcher), **W + click** = Piercing Finale (huge knockback, great for wall slams),
@@ -113,6 +115,10 @@ screen flashes on/off, **colorblind-friendly team colors** (blue vs orange), mou
 ## Gamepad
 
 Plug in an Xbox or PlayStation controller and press any button. No setup needed.
+
+> **About Ctrl (dodge):** browsers don't let a page block **Ctrl+W** (close tab), and W is "move forward".
+> During a fight the browser asks before closing the tab, and in **fullscreen (F11)** the game locks the keyboard so Ctrl+W can't close it at all.
+> If you prefer, rebind dodge in **Settings → Keys**.
 
 | Button | Action |
 |---|---|
@@ -169,6 +175,12 @@ The menus work with the D-pad and A / ✕ too.
 
 Fireball 🔥 · Frost Blades ❄️ · Thunder Bolt ⚡ · Wind Blast 🌪️ · Stone Spikes 🪨 · Shadow Step 🌑 ·
 Healing Light 💚 · Gravity Well 🌀 · Arcane Barrier 🛡️
+
+The nine powers are **balanced by simulation**: every power fought every other power in hundreds of bot-vs-bot duels
+(same weapon, Hard AI, sides swapped), and the numbers were tuned until no power stood far above or below the rest.
+Notable changes from that pass: Arcane Barrier absorbs less and recharges slower; Frost Blades home in less and freeze for
+a shorter time; Shadow Step is cheaper and now **disorients** the target and sets up a **Backstab** (×1.6);
+Wind Blast and Gravity Well hit harder, and Gravity Well now pulls faster than you can walk.
 
 Each power also decides your **Super Move (V)** and your **Finisher**:
 
