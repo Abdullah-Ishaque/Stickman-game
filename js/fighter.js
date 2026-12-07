@@ -21,7 +21,7 @@
 //   dead / erased            – knocked out (ragdoll) / destroyed by a finisher
 // =============================================================================
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, weaponAttack } from './config.js';
 import { collideWithWorld } from './arena.js';
 import { SwordTrail } from './effects.js';
 import { dealDamage, stun, startThrow } from './combat.js';
@@ -69,6 +69,10 @@ export class Fighter {
     this.color = opts.color;
     this.spell = opts.spell;           // the ONE magic power this fighter owns
     this.theme = this.spell;           // the super move & finisher come from your magic power
+    this.spell2 = opts.spell2 ?? null; // bosses have a SECOND power and alternate between them
+    this.weapon = CONFIG.WEAPONS[opts.weapon] ? opts.weapon : 'sword';
+    this.maxHp = opts.maxHp ?? CONFIG.MAX_HP;
+    this.baseScale = opts.scale ?? 1;  // bosses are a bit bigger
     this.isHuman = !!opts.isHuman;
     this.controller = null;
 
@@ -76,7 +80,7 @@ export class Fighter {
     this.root = new THREE.Group();     // position on the floor + facing (yaw)
     this.body = new THREE.Group();     // holds the skeleton (hidden while ragdolling)
     this.root.add(this.body);
-    this.skel = new Skeleton(this.body, this.color);
+    this.skel = new Skeleton(this.body, this.color, this.weapon);
     this.bodyMat = this.skel.bodyMat;
     this.baseEmissive = new THREE.Color(0x000000);   // dark silhouette: no self-glow (the rim light shows the team)
     this.animator = new Animator();
@@ -128,7 +132,7 @@ export class Fighter {
     this.vel = new THREE.Vector3();          // walking velocity
     this.kb = new THREE.Vector3();           // knockback velocity (slides you)
     this.yaw = yaw;
-    this.hp = CONFIG.MAX_HP;
+    this.hp = this.maxHp;
     this.stamina = CONFIG.MAX_STAMINA;
     this.mana = CONFIG.MAX_MANA;
     this.meter = this.meter ?? 0;            // super meter carries over between rounds
@@ -204,10 +208,13 @@ export class Fighter {
     this.throwVictim = null;
     this.limbPrev = null;
     this.limbCur = null;
+    this.vibrate = 0;                        // hit-stop shake (victim)
+    this.fallVel = null;                     // ring-out: flying off the roof
+    this.root.visible = true;
     this.syncRoot();
   }
 
-  get alive() { return this.state !== 'dead' && this.state !== 'erased'; }
+  get alive() { return this.state !== 'dead' && this.state !== 'erased' && this.state !== 'fallen'; }
   get invulnerable() {
     const s = this.state;
     if (s === 'dodge') return this.stateTime < CONFIG.DODGE_IFRAMES;
@@ -218,6 +225,9 @@ export class Fighter {
   get canAct() { return ['idle', 'move', 'sprint', 'parryRecovery'].includes(this.state); }
 
   forward() { return new THREE.Vector3(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }
+
+  // This fighter's numbers for an attack (scaled by the weapon it carries)
+  atk(name = this.attack) { return weaponAttack(name, this.weapon); }
 
   setState(s) {
     this.state = s;
@@ -249,6 +259,10 @@ export class Fighter {
     this.lastInput = input;
     this.tickTimers(dt, game);
 
+    if (this.state === 'fallen') {             // ring-out: keep flying off the edge
+      if (this.fallVel) this.pos.addScaledVector(this.fallVel, dt);
+      return;
+    }
     if (!this.alive) { this.physics(dt, game, 0, input); return; }
 
     // ---- remember button presses
@@ -328,7 +342,11 @@ export class Fighter {
         // the spell itself is released by the 'spawnSpell' animation event;
         // this is only a safety net in case no visuals ran this frame
         if (!this.castDone && this.stateTime >= sp.castTime + 0.1) { this.castDone = true; castSpell(game, this); }
-        if (this.stateTime >= sp.castTime + sp.castRecovery) this.setState('idle');
+        if (this.stateTime >= sp.castTime + sp.castRecovery) {
+          this.setState('idle');
+          // bosses alternate between their two magic powers
+          if (this.spell2) [this.spell, this.spell2] = [this.spell2, this.spell];
+        }
         break;
       }
 
@@ -396,7 +414,7 @@ export class Fighter {
         }
         break;
       case 'super':
-        if (this.stateTime >= CONFIG.SUPER.MOVES[this.spell].duration) this.setState('idle');
+        if (this.stateTime >= CONFIG.SUPER.MOVES[this.theme].duration) this.setState('idle');
         break;
       // superVictim / finishMe / finisherAct / finisherVictim are ended by cinematics.js
     }
@@ -464,7 +482,7 @@ export class Fighter {
   }
 
   startAttack(name, game, free = false) {
-    const def = CONFIG.ATTACKS[name];
+    const def = this.atk(name);
     if (free) this.stamina += def.stamina; // free attack (e.g. after Shadow Step)
     if (this.stamina < def.stamina) {
       game.fx('popup', { id: this.id, text: 'No stamina', color: '#ffcc33', small: true, onlyOwner: true });
@@ -486,12 +504,12 @@ export class Fighter {
   }
 
   updateAttack(dt, game) {
-    const def = CONFIG.ATTACKS[this.attack];
+    const def = this.atk();
     const t = this.stateTime;
     const a1 = def.startup, a2 = a1 + def.active, a3 = a2 + def.recovery;
     const phase = t < a1 ? 'startup' : t < a2 ? 'active' : t < a3 ? 'recovery' : 'done';
     if (phase !== this.attackPhase) {
-      if (phase === 'active') game.fx('sound', { name: this.attack === 'heavy' ? 'heavySwing' : 'swing', x: this.pos.x, z: this.pos.z });
+      if (phase === 'active') game.fx('sound', { name: this.attack === 'heavy' || this.weapon === 'greatsword' ? 'heavySwing' : 'swing', x: this.pos.x, z: this.pos.z });
       this.attackPhase = phase;
     }
     if (phase === 'startup' || phase === 'active') this.rootMotion(def.rootMotion / a2, dt);
@@ -553,7 +571,7 @@ export class Fighter {
     if (this.chillTime <= 0) this.chillStacks = 0;
     if (this.healTime > 0 && this.alive) {
       this.healTime -= dt;
-      this.hp = Math.min(CONFIG.MAX_HP, this.hp + this.healRate * dt);
+      this.hp = Math.min(this.maxHp, this.hp + this.healRate * dt);
     }
     if (this.shieldTime > 0) {
       this.shieldTime -= dt;
@@ -591,13 +609,14 @@ export class Fighter {
         if (s !== this.state) this.state = s; // (keep stateTime)
       }
     }
-    this.vel.lerp(desired, 1 - Math.exp(-12 * dt));
+    const slippery = game.world?.arena?.slippery && game.setup?.hazards !== false;
+    this.vel.lerp(desired, 1 - Math.exp(-(slippery ? 5 : 12) * dt));   // on ice you take time to speed up / stop
     if (this.state === 'dodge' || this.state === 'attack' || this.state === 'superOpen' || helpless) this.vel.set(0, 0, 0);
     this.pos.addScaledVector(this.vel, dt);
 
     // knockback slide
     this.pos.addScaledVector(this.kb, dt);
-    this.kb.multiplyScalar(Math.exp(-CONFIG.KNOCKBACK_FRICTION * dt));
+    this.kb.multiplyScalar(Math.exp(-CONFIG.KNOCKBACK_FRICTION * (slippery ? CONFIG.HAZARDS.ICE_FRICTION : 1) * dt));
 
     // turning
     if (!helpless || this.state === 'finishMe') {
@@ -615,15 +634,40 @@ export class Fighter {
     }
 
     const p = collideWithWorld(this.pos.x, this.pos.z, CONFIG.BODY_RADIUS, game.pillars);
+    const host = game.role === 'offline' || game.role === 'host';
+    // RING-OUT: no walls on the rooftop — knocked over the edge fast enough = you fall
+    const openEdge = game.world?.arena?.openEdge && game.setup?.hazards !== false;
+    if (p.edge && openEdge && host && this.alive && this.kb.length() > CONFIG.HAZARDS.RINGOUT_SPEED &&
+        !['finishMe', 'finisherVictim', 'superVictim', 'thrown'].includes(this.state)) {
+      this.ringOut(game);
+      return;
+    }
     this.pos.x = p.x; this.pos.z = p.z;
     // WALL SLAM: knocked into a pillar / the edge at high speed
     const W = CONFIG.WALL_SLAM;
-    if (p.hit && this.kb.length() > W.speed && this.alive && game.role !== 'client') {
+    if (p.hit && (!p.edge || !openEdge) && this.kb.length() > W.speed && this.alive && host) {
       this.kb.set(0, 0, 0);
       game.fx('wallSlam', { id: this.id, x: this.pos.x, z: this.pos.z });
+      if (!p.edge) game.hazards?.onWallSlam(this);
       dealDamage(game, this, W.damage, { noReact: true });
       if (this.alive && this.state !== 'knockdown' && this.state !== 'finishMe') stun(this, W.stun);
     }
+  }
+
+  // Knocked off the roof!
+  ringOut(game) {
+    if (game.training) {   // training: just come back to the middle
+      this.kb.set(0, 0, 0);
+      this.pos.set(0, 0, 0);
+      game.fx('popup', { id: this.id, text: 'RING OUT', color: '#ff3dbb' });
+      return;
+    }
+    this.fallVel = this.kb.clone().setLength(Math.max(4, this.kb.length() * 0.6));
+    this.kb.set(0, 0, 0);
+    this.setState('fallen');
+    this.hp = 0;
+    this.burnTime = 0;
+    game.fx('ringOut', { id: this.id });
   }
 
   // Called by combat/magic when HP reaches 0.
@@ -673,7 +717,7 @@ export class Fighter {
       }
       case 'move': return loop('stance_walk', 0.6 + this.animSpeed * 0.25);
       case 'sprint': return loop('run', this.animSpeed / 7);
-      case 'attack': return [this.attack, t, A.BLEND_FAST];
+      case 'attack': return [this.attack, t / (this.atk()?.timeScale ?? 1), A.BLEND_FAST];   // slow weapons play the swing slower
       case 'superOpen': return ['super_open', t, A.BLEND_FAST];
       case 'super': return ['super_' + this.theme, t, A.BLEND_FAST];
       case 'superVictim': return ['reel_' + (this.superSpell ?? 'fireball'), t, A.BLEND_FAST];
@@ -694,6 +738,7 @@ export class Fighter {
         if (this.dazed) return t < 0.35 ? ['dazed_in', t, A.BLEND_FAST] : loop('dazed');
         return loop('stunned');
       case 'finishMe': return loop('dazed');
+      case 'fallen': return ['knockdown', Math.min(t, 0.3), A.BLEND_FAST];
       case 'finisherVictim': return loop(this.fxFloat ? 'float' : 'dazed');
       case 'finisherAct': return ['fin_' + this.theme, t, A.BLEND];
       default: return loop('stance');
@@ -733,7 +778,7 @@ export class Fighter {
   // ===========================================================================
   updateVisual(dt, game) {
     // Online guests: glide toward the position the host sent us
-    if (this.netTarget) {
+    if (this.netTarget && !this.predicting) {
       const k = 1 - Math.exp(-18 * dt);
       this.pos.x = lerp(this.pos.x, this.netTarget.x, k);
       this.pos.z = lerp(this.pos.z, this.netTarget.z, k);
@@ -762,6 +807,16 @@ export class Fighter {
       this.bodyMat.emissive.copy(this.baseEmissive).multiplyScalar(0.35);
       return;
     }
+    if (st === 'fallen') {
+      // falling off the roof: drop and tumble (time comes from stateTime so everyone sees the same fall)
+      const t = this.stateTime;
+      this.fxOffset.y = -4.9 * t * t;
+      this.fxOffset.spin = t * 3;
+      this.root.visible = this.fxOffset.y > -45;
+      this.ribbons.forEach((r) => r.setVisible(this.root.visible));
+      this.updateBones(dt, game);
+      return;
+    }
     if (st === 'erased') { this.ribbons.forEach((r) => r.setVisible(false)); this.body.visible = false; this.iceBlock.visible = false; this.handOrb.visible = false; return; }
     this.body.visible = true;
 
@@ -776,7 +831,7 @@ export class Fighter {
     this.animator.frozen = st === 'frozen';
     const [name, time, fade] = this.chooseClip(dt, game);
     const events = this.animator.drive(name, time, fade);
-    const isHost = game.role !== 'client';
+    const isHost = game.role === 'offline' || game.role === 'host';
     for (const e of events) this.onAnimEvent(e, game, isHost);
     const pose = this.animator.update(dt);
 
@@ -889,7 +944,7 @@ export class Fighter {
     for (const r of this.ribbons) r.update(dt, 0.4, game.camera.position);
     let swinging = false;
     if (st === 'attack') {
-      const d = CONFIG.ATTACKS[this.attack];
+      const d = this.atk();
       swinging = this.stateTime >= d.startup - 0.04 && this.stateTime < d.startup + d.active + d.recovery * 0.3;
     } else if (st === 'super' || st === 'superOpen' || st === 'finisherAct') swinging = true;
     // during a super the blade trail takes the color of your magic power
@@ -939,9 +994,16 @@ export class Fighter {
 
   syncRoot() {
     const o = this.fxOffset ?? { y: 0, spin: 0, scale: 1 };
-    this.root.position.set(this.pos.x, o.y, this.pos.z);
+    let jx = 0, jz = 0;
+    if (this.vibrate > 0) {
+      // HIT-STOP SHAKE: the victim vibrates sideways while time is frozen,
+      // starting big and shrinking (Sakurai's trick from Smash Bros)
+      const a = CONFIG.VICTIM_SHAKE * Math.min(1, this.vibrate / 0.1) * Math.sin(performance.now() * 0.09);
+      jx = -Math.cos(this.yaw) * a; jz = Math.sin(this.yaw) * a;
+    }
+    this.root.position.set(this.pos.x + jx, o.y, this.pos.z + jz);
     this.root.rotation.y = this.yaw + o.spin;
-    this.root.scale.setScalar(o.scale);
+    this.root.scale.setScalar(o.scale * this.baseScale);
   }
 
   // The body capsule for hit tests: a line from feet to head + radius.
@@ -949,8 +1011,8 @@ export class Fighter {
     const low = this.state === 'dodge' || this.state === 'knockdown' ? 0.7 : 0;
     return {
       a: new THREE.Vector3(this.pos.x, CONFIG.CAPSULE_BOTTOM, this.pos.z),
-      b: new THREE.Vector3(this.pos.x, CONFIG.CAPSULE_TOP - low, this.pos.z),
-      r: CONFIG.CAPSULE_RADIUS,
+      b: new THREE.Vector3(this.pos.x, CONFIG.CAPSULE_TOP * this.baseScale - low, this.pos.z),
+      r: CONFIG.CAPSULE_RADIUS * Math.sqrt(this.baseScale),
     };
   }
 
@@ -976,11 +1038,13 @@ export class Fighter {
       stun: r(this.stunTime, 10), frz: r(this.freezeTime, 10),
       kb: r(this.knockedTime, 10), fl: r(this.flash), tg: this.target ? this.target.id : -1, lk: this.lockOn ? 1 : 0,
       ss: this.superSpell, dx: r(this.lastHitDir.x), dzz: r(this.lastHitDir.z), sh: r(this.shieldHp, 1), hl: r(this.healTime, 10),
+      sp: this.spell, ak: this.controller?.ackSeq,   // current power (bosses swap) + last input used (prediction)
     };
   }
 
   applyNet(d, game) {
-    if (!this.netTarget || Math.hypot(d.x - this.pos.x, d.z - this.pos.z) > 3) { this.pos.set(d.x, 0, d.z); this.yaw = d.yaw; }
+    if (!this.predicting && (!this.netTarget || Math.hypot(d.x - this.pos.x, d.z - this.pos.z) > 3)) { this.pos.set(d.x, 0, d.z); this.yaw = d.yaw; }
+    if (d.sp) this.spell = d.sp;
     this.netTarget = { x: d.x, z: d.z, yaw: d.yaw };
     this.hp = d.hp; this.stamina = d.st; this.mana = d.mp; this.cooldown = d.cd; this.meter = d.sm;
     if (d.s !== this.state && (d.s === 'idle' || this.state === 'dead')) {

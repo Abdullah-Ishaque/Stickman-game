@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { audio } from './audio.js';
 import { handleCinematicFx, setFxHandler } from './cinematics.js';
+import { hazardFx } from './hazards.js';
 
 // A soft round dot texture drawn on a canvas — used for every particle.
 function makeDotTexture() {
@@ -110,6 +111,12 @@ const KINDS = {
   electric:  { pool: 'small', colors: [C(0xbbddff), C(0xffffff), C(0x88aaff)], speed: 4,   up: 0.5, life: 0.25, grav: 0,    drag: 3 },
   shard:     { pool: 'small', colors: [C(0xcff6ff), C(0x88ddff), C(0xffffff)], speed: 6,   up: 2.5, life: 0.7,  grav: 14,   drag: 0.5 },
   hit:       { pool: 'small', colors: [C(0xffffff)],                           speed: 6,   up: 1.5, life: 0.3,  grav: 8,    drag: 2 },
+  // ---- arena weather
+  snow:      { pool: 'small', colors: [C(0xdff4ff), C(0xffffff), C(0xa8d8f0)], speed: 0.3, up: 0,   life: 5.0,  grav: 0.25, drag: 0.6 },
+  rain:      { pool: 'small', colors: [C(0x6f86b8), C(0x9ab0dd)],              speed: 0.1, up: 0,   life: 0.9,  grav: 18,   drag: 0 },
+  splash:    { pool: 'small', colors: [C(0x8aa4d6), C(0xc8d6f0)],              speed: 1.2, up: 1.2, life: 0.25, grav: 9,    drag: 1 },
+  lava:      { pool: 'big',   colors: [C(0xff5a00), C(0xffa020), C(0xff2a00)], speed: 3,   up: 6,   life: 0.9,  grav: 9,    drag: 0.5 },
+  neon:      { pool: 'small', colors: [C(0xff3dbb), C(0x3df2ff), C(0xb46bff)], speed: 0.2, up: 0.1, life: 3.0,  grav: -0.05, drag: 0.3 },
 };
 
 // =============================================================================
@@ -609,7 +616,8 @@ export function handleFx(game, name, d) {
       if (involvesMe) game.shake(0.5);
       break;
     case 'combo':
-      if (local && d.by === local.id) game.ui?.showCombo(d.n);
+      if (local && d.by === local.id) game.ui?.showCombo(d.n, d.scale);
+      game.training?.onCombo(d);
       break;
     // ---- new magic powers
     case 'earthSlam':
@@ -653,6 +661,14 @@ export function handleFx(game, name, d) {
       fx.flash(d.x, d.y, d.z, 0x9955ff, 40, 0.3);
       audio.play('explode', d);
       game.shake(0.25);
+      break;
+    // ---- arena hazards (hazards.js)
+    case 'hazardWarn': case 'hazardBoom': case 'pillarCrack': case 'pillarBreak': case 'ringOut':
+      hazardFx(game, name, d);
+      break;
+    case 'counter':
+      game.ui?.popup(f, 'COUNTER!', '#ffcc44', true);
+      if (involvesMe) game.shake(0.2);
       break;
     default:
       handleCinematicFx(game, name, d); // super moves, brutal strikes, finishers

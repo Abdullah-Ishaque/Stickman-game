@@ -44,7 +44,7 @@ export class AIController {
 
     this.thinkTimer -= dt;
     if (this.thinkTimer <= 0) {
-      this.thinkTimer = rand(CONFIG.AI_THINK_MIN, CONFIG.AI_THINK_MAX);
+      this.thinkTimer = rand(CONFIG.AI_THINK_MIN, CONFIG.AI_THINK_MAX) * (this.diff.think ?? 1);
       this.think(game);
     }
     this.noticeThreats(game);
@@ -88,7 +88,8 @@ export class AIController {
     if (!t) return input;
 
     const dist = f.pos.distanceTo(t.pos);
-    const inRange = dist < CONFIG.AI_ATTACK_RANGE;
+    const range = CONFIG.AI_ATTACK_RANGE + (CONFIG.WEAPONS[f.weapon].length - CONFIG.WEAPONS.sword.length) * 0.7;
+    const inRange = dist < range;
 
     if (this.wantTaunt && f.canAct) { input.taunt = true; this.wantTaunt = false; return input; }
     // ---------------- 2) super move / spell if the plan says so
@@ -126,7 +127,7 @@ export class AIController {
     if (this.queue.length) {
       // queue items: 'light', 'heavy', or a technique name ('thrust', 'spin'…)
       const next = this.queue[0];
-      const reach = next === 'grab' ? CONFIG.THROW.range - 0.1 : CONFIG.ATTACKS[next]?.aiRange ?? CONFIG.AI_ATTACK_RANGE + 0.3;
+      const reach = next === 'grab' ? CONFIG.THROW.range - 0.1 : f.atk(next === 'light' ? 'light1' : next)?.aiRange ?? CONFIG.AI_ATTACK_RANGE + 0.3;
       const closeEnough = dist < reach;
       const free = f.canAct || (f.state === 'attack' && f.attackPhase === 'recovery');
       if (closeEnough && free && this.time - this.lastPress > 0.15) {
@@ -153,7 +154,7 @@ export class AIController {
     const t = this.target;
     if (!t) return;
     const dist = f.pos.distanceTo(t.pos);
-    const hpFrac = f.hp / CONFIG.MAX_HP;
+    const hpFrac = f.hp / f.maxHp;
     const spell = f.spell;
     const ready = f.spellReady();
     const helpless = ['stunned', 'frozen', 'hitReact', 'stagger'].includes(t.state);
@@ -233,7 +234,7 @@ export class AIController {
     let best = null, bestScore = Infinity;
     for (const e of game.fighters) {
       if (e.team === f.team || !e.alive) continue;
-      const score = f.pos.distanceTo(e.pos) + (e.hp / CONFIG.MAX_HP) * 4 - (e === this.target ? 1.5 : 0);
+      const score = f.pos.distanceTo(e.pos) + (e.hp / e.maxHp) * 4 - (e === this.target ? 1.5 : 0);
       if (score < bestScore) { bestScore = score; best = e; }
     }
     return best;
@@ -282,7 +283,7 @@ export class AIController {
       const key = 'a' + e.id + ':' + e.attackSerial;
       if (this.seen.has(key)) continue;
       this.seen.add(key);
-      const def = CONFIG.ATTACKS[e.attack];
+      const def = e.atk();
       const hitIn = def.startup - e.stateTime;                 // seconds until the blade is active
       const reactAt = this.time + d.reaction * rand(0.8, 1.2);
       const hitAt = this.time + hitIn;
@@ -322,5 +323,45 @@ export class AIController {
     }
 
     if (this.seen.size > 200) this.seen.clear();
+  }
+}
+
+// =============================================================================
+// TrainingDummy — the practice partner in Training mode. It never attacks or
+// moves on its own; it only does the one thing you picked:
+//   stand  – does nothing        block – holds block
+//   parry  – parries every attack  dodge – rolls away from attacks
+//   fight  – a normal AI opponent
+// =============================================================================
+export const DUMMY_MODES = ['stand', 'block', 'parry', 'dodge', 'fight'];
+const DUMMY_DIFF = {
+  stand: { block: 0, parry: 0, dodge: 0, reaction: 0.1, aggression: 0, castChance: 0 },
+  block: { block: 0, parry: 0, dodge: 0, reaction: 0.1, aggression: 0, castChance: 0 },
+  parry: { block: 0, parry: 1, dodge: 0, reaction: 0.05, aggression: 0, castChance: 0 },
+  dodge: { block: 0, parry: 0, dodge: 1, reaction: 0.08, aggression: 0, castChance: 0 },
+};
+export class TrainingDummy extends AIController {
+  constructor(fighter, mode = 'stand') {
+    super(fighter, 'normal');
+    this.setMode(mode);
+  }
+  setMode(mode) {
+    this.dummyMode = mode;
+    this.diff = DUMMY_DIFF[mode] ?? CONFIG.AI.normal;
+    this.defense = null;
+    this.queue = [];
+  }
+  think(game) {
+    if (this.dummyMode === 'fight') return super.think(game);
+    this.target = this.pickTarget(game);
+    this.mode = 'wait';           // not a movement mode: stand still
+    this.queue = [];
+    this.wantCast = this.wantSuper = this.wantTaunt = false;
+  }
+  getInput(dt, game) {
+    const input = super.getInput(dt, game);
+    if (this.dummyMode === 'block') input.blockHeld = true;
+    if (this.f.stamina < 30) this.f.stamina = 100;   // a dummy never runs out
+    return input;
   }
 }

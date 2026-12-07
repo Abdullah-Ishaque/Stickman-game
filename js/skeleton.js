@@ -100,7 +100,7 @@ function taper(r1, r2, len, up = false) {
 
 export class Skeleton {
   /** color = team color. root = the THREE.Group the skeleton is added to. */
-  constructor(root, color) {
+  constructor(root, color, weapon = 'sword') {
     const team = new THREE.Color(color);
     // Body: dark, slightly rough skin with a team-colored rim light
     this.bodyMat = rimMaterial(0x17191f, team.clone().lerp(new THREE.Color(0xffffff), 0.15), { roughness: 0.58 });
@@ -170,33 +170,8 @@ export class Skeleton {
     const sash = add('spine', new THREE.TorusGeometry(0.128, 0.03, 8, 28), this.accentMat, [0, 0.03, 0], [1.08, 1, 0.84]);
     sash.rotation.x = Math.PI / 2;
 
-    // ---- sword in the right hand: blade along the hand's +Z
-    // The blade is an EXTRUDED SHAPE: a long flat blade with a pointed tip.
-    const L = CONFIG.SWORD_LENGTH;
-    this.sword = new THREE.Group();
-    const shape = new THREE.Shape();
-    shape.moveTo(-0.028, 0);
-    shape.lineTo(0.028, 0);
-    shape.lineTo(0.026, L - 0.14);
-    shape.lineTo(0, L);                 // the point
-    shape.lineTo(-0.026, L - 0.14);
-    shape.lineTo(-0.028, 0);
-    const bladeGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
-    bladeGeo.translate(0, 0, -0.004);
-    bladeGeo.rotateX(Math.PI / 2);      // shape was drawn along +Y: turn it to +Z (flat side up)
-    const blade = new THREE.Mesh(bladeGeo, this.swordMat);
-    blade.position.z = 0.12;
-    blade.castShadow = true;
-    const guard = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.035), darkMetal);
-    guard.position.z = 0.1;
-    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.2, 10), leather);
-    grip.rotation.x = Math.PI / 2;
-    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), darkMetal);
-    pommel.position.z = -0.11;
-    this.sword.add(blade, guard, grip, pommel);
-    this.bones.rHand.add(this.sword);
-    this.swordTipLocal = new THREE.Vector3(0, 0, 0.12 + L);
-    this.swordHiltLocal = new THREE.Vector3(0, 0, 0.12);
+    // ---- weapon in the right hand: blade along the hand's +Z
+    this.buildWeapon(weapon, team, darkMetal, leather);
 
     // ---- X-RAY: white glowing lines between the bones, drawn THROUGH the body
     const geo = new THREE.BufferGeometry();
@@ -209,6 +184,78 @@ export class Skeleton {
       new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, depthTest: false, transparent: true }));
     this.xraySkull.renderOrder = 999;
     this.xraySkull.visible = false;
+  }
+
+  // The weapon model. Every blade is an EXTRUDED SHAPE (a flat outline given a
+  // little thickness). swordHiltLocal -> swordTipLocal is the line used for hits.
+  buildWeapon(weapon, team, darkMetal, leather) {
+    const W = CONFIG.WEAPONS[weapon] ?? CONFIG.WEAPONS.sword;
+    const L = W.length;
+    const blade = (halfW, len, tipLen, mat = this.swordMat) => {
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, 0);
+      shape.lineTo(halfW, 0);
+      shape.lineTo(halfW * 0.93, len - tipLen);
+      shape.lineTo(0, len);                 // the point
+      shape.lineTo(-halfW * 0.93, len - tipLen);
+      shape.lineTo(-halfW, 0);
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.006, bevelSize: 0.006, bevelSegments: 1 });
+      g.translate(0, 0, -0.004);
+      g.rotateX(Math.PI / 2);      // shape was drawn along +Y: turn it to +Z (flat side up)
+      const m = new THREE.Mesh(g, mat);
+      m.castShadow = true;
+      return m;
+    };
+    const hiltSet = (group, guardW, gripLen) => {
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.03, guardW, 0.035), darkMetal);
+      guard.position.z = 0.1;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, gripLen, 10), leather);
+      grip.rotation.x = Math.PI / 2;
+      grip.position.z = 0.1 - gripLen / 2;
+      const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), darkMetal);
+      pommel.position.z = 0.1 - gripLen - 0.01;
+      group.add(guard, grip, pommel);
+    };
+    this.sword = new THREE.Group();
+    let hiltZ = 0.12;
+    if (weapon === 'greatsword') {
+      const b = blade(0.05, L, 0.2); b.position.z = 0.12;
+      this.sword.add(b);
+      hiltSet(this.sword, 0.34, 0.32);
+    } else if (weapon === 'spear') {
+      // long wooden shaft held near the back, leaf-shaped steel head
+      const wood = new THREE.MeshStandardMaterial({ color: 0x4a3322, roughness: 0.8 });
+      const shaftLen = L + 0.5;
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.024, shaftLen, 8), wood);
+      shaft.rotation.x = Math.PI / 2;
+      shaft.position.z = shaftLen / 2 - 0.5;
+      const head = blade(0.045, 0.32, 0.18); head.position.z = L - 0.32;
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.08, 8), darkMetal);
+      collar.rotation.x = Math.PI / 2; collar.position.z = L - 0.34;
+      const tassel = new THREE.Mesh(new THREE.ConeGeometry(0.04, 0.16, 6), this.accentMat);
+      tassel.rotation.x = Math.PI / 2; tassel.position.set(0, -0.05, L - 0.42);
+      this.sword.add(shaft, head, collar, tassel);
+      hiltZ = 0.3;               // the shaft hurts a little too, the head is what reaches
+    } else if (weapon === 'daggers') {
+      const b = blade(0.026, L, 0.16); b.position.z = 0.1;
+      this.sword.add(b);
+      hiltSet(this.sword, 0.12, 0.13);
+      // a second dagger in the LEFT hand (just for looks)
+      this.offhand = new THREE.Group();
+      const b2 = blade(0.026, L, 0.16); b2.position.z = 0.1;
+      this.offhand.add(b2);
+      hiltSet(this.offhand, 0.12, 0.13);
+      this.offhand.rotation.x = Math.PI;      // held in a reverse grip
+      this.bones.lHand.add(this.offhand);
+      hiltZ = 0.1;
+    } else {
+      const b = blade(0.028, L, 0.14); b.position.z = 0.12;
+      this.sword.add(b);
+      hiltSet(this.sword, 0.24, 0.2);
+    }
+    this.bones.rHand.add(this.sword);
+    this.swordTipLocal = new THREE.Vector3(0, 0, hiltZ + (weapon === 'spear' ? L - hiltZ : L));
+    this.swordHiltLocal = new THREE.Vector3(0, 0, hiltZ);
   }
 
   /** Put a pose on the bones. pose = { quats: {bone: Quaternion}, hipsPos: Vector3 } */

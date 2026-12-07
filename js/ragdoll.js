@@ -113,6 +113,7 @@ export class Ragdoll {
         const R = CONFIG.ARENA_RADIUS - 0.1, d = Math.hypot(pt.pos.x, pt.pos.z);
         if (d > R) { pt.pos.x *= R / d; pt.pos.z *= R / d; }
         for (const pl of this.pillars) {
+          if (pl.broken) continue;
           const px = pt.pos.x - pl.x, pz = pt.pos.z - pl.z, pd = Math.hypot(px, pz), min = pl.r + pt.r;
           if (pd < min && pd > 1e-4) { pt.pos.x = pl.x + px / pd * min; pt.pos.z = pl.z + pz / pd * min; }
         }

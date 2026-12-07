@@ -5,7 +5,7 @@
 //   round counter, countdown and the victory/defeat screen.
 // =============================================================================
 import * as THREE from 'three';
-import { CONFIG, SPELL_KEYS } from './config.js';
+import { CONFIG, SPELL_KEYS, WEAPON_KEYS, ARENA_KEYS } from './config.js';
 import { audio } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
@@ -54,6 +54,46 @@ export class UI {
     }
   }
 
+  /** Weapon cards (Katana, Greatsword, Spear, Twin Daggers) */
+  buildWeaponPicker(container, selected, onPick) {
+    container.innerHTML = '';
+    for (const key of WEAPON_KEYS) {
+      const w = CONFIG.WEAPONS[key];
+      const card = document.createElement('button');
+      card.className = 'weapon-card' + (key === selected ? ' selected' : '');
+      card.dataset.value = key;
+      const bar = (v, max) => `<i style="width:${Math.round(Math.min(1, v / max) * 100)}%"></i>`;
+      card.innerHTML = `<div class="icon">${w.icon}</div><div class="name">${w.name}</div><div class="desc">${w.desc}</div>
+        <div class="stats"><span>Speed</span><b>${bar(1 / w.speed, 1.4)}</b><span>Power</span><b>${bar(w.damage, 1.4)}</b><span>Reach</span><b>${bar(w.length, 1.75)}</b></div>`;
+      card.onclick = () => {
+        container.querySelectorAll('.weapon-card').forEach((c) => c.classList.remove('selected'));
+        card.classList.add('selected');
+        onPick(key);
+      };
+      container.appendChild(card);
+    }
+  }
+
+  /** Arena buttons (+ "Random") */
+  buildArenaChoice(container, selected, onPick, random = true) {
+    container.innerHTML = '';
+    const keys = random ? [...ARENA_KEYS, 'random'] : ARENA_KEYS;
+    for (const key of keys) {
+      const a = CONFIG.ARENAS[key] ?? { name: 'Random', icon: '🎲', desc: 'A different arena every match.' };
+      const b = document.createElement('button');
+      b.dataset.value = key;
+      b.title = a.desc;
+      b.textContent = `${a.icon} ${a.name}`;
+      b.classList.toggle('selected', key === selected);
+      b.onclick = () => {
+        container.querySelectorAll('button').forEach((x) => x.classList.remove('selected'));
+        b.classList.add('selected');
+        onPick(key);
+      };
+      container.appendChild(b);
+    }
+  }
+
   // ------------------------------------------------------------ lobby
   renderLobby(net) {
     const lobby = net.lobby;
@@ -68,16 +108,28 @@ export class UI {
       b.classList.toggle('selected', b.dataset.value === lobby.difficulty);
       b.disabled = !isHost;
     });
+    document.querySelectorAll('#lobby-arena button').forEach((b) => {
+      b.classList.toggle('selected', b.dataset.value === lobby.arena);
+      b.disabled = !isHost;
+    });
+    $('lobby-hazards').checked = lobby.hazards !== false;
+    $('lobby-hazards').disabled = !isHost;
     const size = lobby.mode === 'duel' ? 1 : 2;
-    for (const team of ['blue', 'red']) {
+    for (const team of ['blue', 'red', 'spec']) {
       const list = $(`lobby-${team}`);
       list.innerHTML = '';
       const players = lobby.players.filter((p) => p.team === team);
       players.forEach((p) => {
         const li = document.createElement('li');
-        li.innerHTML = `${CONFIG.SPELLS[p.spell].icon} <b>${escapeHtml(p.name)}</b>${p.pid === net.myPid ? ' (you)' : ''}${p.pid === 'host' ? ' 👑' : ''}`;
+        const w = CONFIG.WEAPONS[p.weapon] ?? CONFIG.WEAPONS.sword;
+        li.innerHTML = `${team === 'spec' ? '👁' : CONFIG.SPELLS[p.spell].icon + ' ' + w.icon} <b>${escapeHtml(p.name)}</b>${p.pid === net.myPid ? ' (you)' : ''}${p.pid === 'host' ? ' 👑' : ''}`;
+        if (team !== 'spec' && players.indexOf(p) >= size) li.classList.add('over');
         list.appendChild(li);
       });
+      if (team === 'spec') {
+        if (!players.length) { const li = document.createElement('li'); li.className = 'bot'; li.textContent = 'Nobody watching'; list.appendChild(li); }
+        continue;
+      }
       for (let i = players.length; i < size; i++) {
         const li = document.createElement('li');
         li.className = 'bot';
@@ -141,6 +193,16 @@ export class UI {
     this.popups.push({ el, pos: fighter.pos.clone().setY(2.3), life: big ? 1.2 : 0.9, max: big ? 1.2 : 0.9, rise: 0.8, dx: 0 });
   }
 
+  // Floating text at a point in the world (pillars, hazards)
+  popupAt(pos, text, color = '#fff', big = false) {
+    const el = document.createElement('div');
+    el.className = 'popup' + (big ? ' big' : '');
+    el.textContent = text;
+    el.style.color = color;
+    this.popupLayer.appendChild(el);
+    this.popups.push({ el, pos: pos.clone(), life: 1.1, max: 1.1, rise: 0.8, dx: 0 });
+  }
+
   damageNumber(fighter, amount, color = '#fff') {
     if (!fighter) return;
     const el = document.createElement('div');
@@ -152,9 +214,9 @@ export class UI {
   }
 
   // COMBO COUNTER ("4 HITS") — fighting-game style, for YOUR combos
-  showCombo(n) {
+  showCombo(n, scale = 100) {
     const el = $('combo');
-    el.innerHTML = `<b>${n}</b> HITS`;
+    el.innerHTML = `<b>${n}</b> HITS${scale < 100 ? `<small>${scale}% damage</small>` : ''}`;
     el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
     clearTimeout(this.comboTimer);
     this.comboTimer = setTimeout(() => el.classList.remove('pop'), 1300);
@@ -172,6 +234,7 @@ export class UI {
 
   // Screen-edge flash (Brutal Strike)
   edgeFlash() {
+    if (this.game?.settings.flashes === false) return;
     const el = $('edge-flash');
     el.classList.remove('on');
     void el.offsetWidth; // restart the CSS animation
@@ -182,6 +245,7 @@ export class UI {
   // then show speed lines that fade out. Used rarely (big hits, parries) so it
   // stays special.
   impactFrame(duration = 0.07) {
+    if (this.game?.settings.flashes === false) return;   // Settings: no screen flashes
     this.invertTime = duration;
     this.speedTime = 0.35;
     $('speedlines').style.transform = `rotate(${Math.random() * 10}deg)`;
@@ -206,7 +270,7 @@ export class UI {
       L.el.style.display = show ? '' : 'none';
       if (!show) continue;
       L.el.style.transform = `translate(${sp.x}px, ${sp.y}px) translate(-50%, -100%)`;
-      L.fill.style.width = Math.max(0, f.hp) + '%';
+      L.fill.style.width = Math.max(0, f.hp / f.maxHp * 100) + '%';
       L.el.classList.toggle('dead', !f.alive);
       L.lock.style.visibility = lf && lf.target === f && game.lockOn ? 'visible' : 'hidden';
       const status = statusIcons(f);
@@ -228,7 +292,7 @@ export class UI {
 
     // ---- local player's bars + spell
     if (lf) {
-      $('bar-hp').style.width = lf.hp + '%';
+      $('bar-hp').style.width = (lf.hp / lf.maxHp * 100) + '%';
       $('bar-st').style.width = lf.stamina + '%';
       $('bar-mp').style.width = lf.mana + '%';
       $('val-hp').textContent = Math.ceil(lf.hp);
@@ -257,7 +321,8 @@ export class UI {
     const dots = (n) => '●'.repeat(n) + '○'.repeat(CONFIG.ROUNDS_TO_WIN - n);
     $('round-blue').textContent = dots(game.wins.blue);
     $('round-red').textContent = dots(game.wins.red);
-    $('round-num').textContent = 'ROUND ' + game.round;
+    $('round-num').textContent = game.training ? 'TRAINING' : game.role === 'replay' ? '📼 REPLAY · ROUND ' + game.round
+      : game.arcade ? `STAGE ${game.arcade.stage + 1} · ROUND ${game.round}` : 'ROUND ' + game.round;
 
     // ---- big center banner: ROUND n, FIGHT!, FINISH THEM, [TEAM] WINS
     const banner = $('banner');
@@ -291,17 +356,19 @@ export class UI {
     $('finish-hint').style.display = game.phase === 'finishThem' && lf && game.finishVictim && lf.team !== game.finishVictim.team ? '' : 'none';
 
     // ---- match over
-    if (game.phase === 'matchEnd' && !this.endShown) {
+    if (game.phase === 'matchEnd' && !this.endShown && game.role !== 'replay') {
       this.endShown = true;
-      const myTeam = lf?.team ?? 'blue';
-      const won = game.wins[myTeam] >= CONFIG.ROUNDS_TO_WIN;
+      const myTeam = lf?.team ?? null;
+      const won = myTeam ? game.wins[myTeam] >= CONFIG.ROUNDS_TO_WIN : null;
       // let the victory camera play for a moment before the end screen
-      setTimeout(() => this.onMatchEnd?.(won, game.wins, myTeam), 2200);
+      const match = game.setup;
+      setTimeout(() => { if (game.setup === match) this.onMatchEnd?.(won, game.wins, myTeam ?? 'blue', game); }, 2200);
     }
 
     // ---- hint when the mouse isn't captured
-    $('click-hint').style.display = !game.input.isLocked() && game.phase !== 'matchEnd' && !game.paused ? '' : 'none';
-    $('crosshair').style.display = game.lockOn ? 'none' : '';
+    const watching = !lf || game.role === 'replay';
+    $('click-hint').style.display = !watching && !game.input.isLocked() && game.phase !== 'matchEnd' && !game.paused ? '' : 'none';
+    $('crosshair').style.display = game.lockOn || watching ? 'none' : '';
   }
 }
 

@@ -233,7 +233,7 @@ export const CONFIG = {
     RANGE: 3,                // must be this close
     INPUT_TIME: 1.5,         // the button sequence must be typed within this time
     DURATION: 3.4,           // length of the finisher cinematic
-    AI_CHANCE: { easy: 0.3, normal: 0.6, hard: 0.9 },
+    AI_CHANCE: { easy: 0.3, normal: 0.6, hard: 0.9, nightmare: 1 },
   },
 
   // ---------------------------------------------------------------- camera director
@@ -292,10 +292,61 @@ export const CONFIG = {
   AI: {
     // chance to react to an enemy wind-up with each defense (checked in order:
     // parry first, then block, then dodge), and how slow it is to notice.
-    easy:   { block: 0.20, parry: 0.05, dodge: 0.10, reaction: 0.35, aggression: 0.45, castChance: 0.35 },
-    normal: { block: 0.45, parry: 0.20, dodge: 0.20, reaction: 0.22, aggression: 0.65, castChance: 0.55 },
-    hard:   { block: 0.65, parry: 0.45, dodge: 0.30, reaction: 0.12, aggression: 0.85, castChance: 0.75 },
+    // think = multiplier on AI_THINK_MIN/MAX (smaller = decides more often)
+    easy:      { block: 0.20, parry: 0.05, dodge: 0.10, reaction: 0.35, aggression: 0.45, castChance: 0.35, think: 1.3 },
+    normal:    { block: 0.45, parry: 0.20, dodge: 0.20, reaction: 0.22, aggression: 0.65, castChance: 0.55, think: 1 },
+    hard:      { block: 0.65, parry: 0.45, dodge: 0.30, reaction: 0.12, aggression: 0.85, castChance: 0.75, think: 0.8 },
+    nightmare: { block: 0.80, parry: 0.65, dodge: 0.40, reaction: 0.08, aggression: 0.95, castChance: 0.85, think: 0.6 },
   },
+
+  // ---------------------------------------------------------------- combos
+  // Long combos do less damage per hit so a single opening can't win a round.
+  // Hit number `start` and later: damage x (1 - per x (hit - start + 1)), never below `min`.
+  COMBO_SCALING: { start: 3, per: 0.1, min: 0.5 },
+  // COUNTER HIT: hitting someone while they wind up their own attack
+  COUNTER: { mult: 1.25, hitStop: 0.04 },
+  // Hit-stop grows with damage (adapted from Smash Bros: (damage x 0.65 + 6) frames),
+  // scaled down because 3D fighters use less freeze. Seconds = frames / 60 x SCALE.
+  HIT_STOP_SCALE: 0.45, HIT_STOP_MAX: 0.3,
+  VICTIM_SHAKE: 0.06,        // meters the victim vibrates during hit-stop
+
+  // ---------------------------------------------------------------- weapons
+  // Every attack's timings are multiplied by `speed` (bigger = slower),
+  // damage by `damage`, stamina cost by `stamina`, knockback by `knockback`.
+  // `length` = blade reach in meters. aiRange (for the AI) grows with reach.
+  WEAPONS: {
+    sword:      { name: 'Katana',       icon: '🗡️', speed: 1.0,  damage: 1.0,  stamina: 1.0, knockback: 1.0, length: 1.1,  desc: 'Balanced speed, reach and damage.' },
+    greatsword: { name: 'Greatsword',   icon: '⚔️', speed: 1.3,  damage: 1.4,  stamina: 1.3, knockback: 1.5, length: 1.45, desc: 'Slow, huge damage and knockback. Hard to block.', guardBreak: 1.5 },
+    spear:      { name: 'Spear',        icon: '🔱', speed: 1.08, damage: 0.92, stamina: 1.0, knockback: 1.2, length: 1.75, desc: 'Longest reach. Keep enemies at a distance.' },
+    daggers:    { name: 'Twin Daggers', icon: '🔪', speed: 0.72, damage: 0.62, stamina: 0.7, knockback: 0.7, length: 0.6,  desc: 'Very fast, short reach. Built for long combos.' },
+  },
+
+  // ---------------------------------------------------------------- arenas & hazards
+  ARENAS: {
+    temple:  { name: 'Dusk Temple',   icon: '🏯', desc: 'Stone temple lit by fire. Pillars crack and fall after enough wall slams.' },
+    ice:     { name: 'Frozen Cavern', icon: '🧊', desc: 'Slippery ice (you slide further) and falling icicles.' },
+    rooftop: { name: 'Neon Rooftop',  icon: '🌃', desc: 'Rainy city roof with NO walls: knock enemies off the edge for a ring-out!' },
+    forge:   { name: 'Magma Forge',   icon: '🌋', desc: 'Lava vents glow, then erupt and launch anyone standing on them.' },
+  },
+  HAZARDS: {
+    PILLAR_HP: 3,                      // wall slams before a pillar collapses
+    ICE_FRICTION: 0.45,                // knockback friction multiplier on ice
+    ICICLE: { every: [3, 6], warn: 1.1, radius: 1.3, damage: 9 },
+    VENT: { every: [3.5, 6.5], warn: 1.2, radius: 1.6, damage: 10, count: 5 },
+    RINGOUT_SPEED: 4.5,                // knocked into the open edge faster than this = ring-out
+  },
+
+  // ---------------------------------------------------------------- arcade ladder
+  // Six fights. The last one is a boss with two magic powers and more HP.
+  ARCADE: [
+    { difficulty: 'easy',      arena: 'temple' },
+    { difficulty: 'normal',    arena: 'ice' },
+    { difficulty: 'normal',    arena: 'forge' },
+    { difficulty: 'hard',      arena: 'rooftop' },
+    { difficulty: 'hard',      arena: 'ice' },
+    { difficulty: 'nightmare', arena: 'forge', boss: true },
+  ],
+  BOSS: { name: 'The Warden', hp: 170, scale: 1.18, weapon: 'greatsword', spells: ['gravity', 'lightning'] },
 
   // ---------------------------------------------------------------- online
   NET_SEND_RATE: 30,         // snapshots the host sends per second
@@ -307,5 +358,40 @@ export const TEAM_COLORS = {
   blue: [0x5468d8, 0x3a9ee0],   // slate blue, sky blue
   red:  [0xc41c1c, 0xe0622a],   // deep red, orange-red
 };
+// Colorblind-friendly palette (Settings): blue vs orange/yellow instead of red,
+// which people with red-green color blindness can tell apart easily.
+export const TEAM_COLORS_CB = {
+  blue: [0x2f6fe0, 0x56b4e9],
+  red:  [0xe69f00, 0xf0e442],
+};
 
 export const SPELL_KEYS = ['fireball', 'ice', 'lightning', 'wind', 'earth', 'shadow', 'heal', 'gravity', 'shield'];
+export const WEAPON_KEYS = Object.keys(CONFIG.WEAPONS);
+export const ARENA_KEYS = Object.keys(CONFIG.ARENAS);
+export const DIFFICULTIES = ['easy', 'normal', 'hard', 'nightmare'];
+
+// An attack's numbers for a given weapon (timings, damage, reach scaled).
+const _atkCache = new Map();
+export function weaponAttack(attack, weapon = 'sword') {
+  const key = weapon + ':' + attack;
+  let d = _atkCache.get(key);
+  if (d) return d;
+  const base = CONFIG.ATTACKS[attack];
+  if (!base) return null;
+  const w = CONFIG.WEAPONS[weapon] ?? CONFIG.WEAPONS.sword;
+  // kicks are body moves: the weapon doesn't change them
+  const k = base.limb ? CONFIG.WEAPONS.sword : w;
+  const reachGain = base.limb ? 0 : w.length - CONFIG.WEAPONS.sword.length;
+  d = {
+    ...base,
+    startup: base.startup * k.speed, active: base.active * k.speed, recovery: base.recovery * k.speed,
+    damage: Math.round(base.damage * k.damage * 10) / 10,
+    stamina: base.stamina * k.stamina,
+    knockback: base.knockback * k.knockback,
+    guardBreak: base.guardBreak ?? (base.limb ? undefined : w.guardBreak),
+    aiRange: (base.aiRange ?? CONFIG.AI_ATTACK_RANGE + 0.3) + reachGain * 0.8,
+    timeScale: k.speed,
+  };
+  _atkCache.set(key, d);
+  return d;
+}

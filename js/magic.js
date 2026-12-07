@@ -303,7 +303,7 @@ export function updateMagic(game, dt) {
 
     // hit a pillar, the floor, or left the arena?
     let blocked = p.pos.y < 0.1 || Math.hypot(p.pos.x, p.pos.z) > CONFIG.ARENA_RADIUS + 1;
-    for (const pl of game.pillars) if (Math.hypot(p.pos.x - pl.x, p.pos.z - pl.z) < pl.r + def.radius) blocked = true;
+    for (const pl of game.pillars) if (!pl.broken && Math.hypot(p.pos.x - pl.x, p.pos.z - pl.z) < pl.r + def.radius) blocked = true;
     if (p.kind === 'gravity' && (blocked || p.life <= 0)) { openWell(game, p); continue; }
     if (blocked) { impact(game, p, null); continue; }
     if (p.life <= 0) { removeProjectile(game, p, p.kind === 'fireball' ? 'explode' : null); continue; }

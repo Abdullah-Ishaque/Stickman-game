@@ -60,7 +60,7 @@ export function updateSwordHits(game) {
     if (!a.hitbox || !a.swordCur || (a.state !== 'attack' && a.state !== 'superOpen')) continue;
     if (game.cinematicLock && !game.cinematicLock.has(a)) continue;
     // kicks hit with the foot (knee -> toe), everything else with the blade
-    const def = CONFIG.ATTACKS[a.attack];
+    const def = a.atk();
     const limb = a.state === 'attack' && def?.limb;
     const prev = limb ? a.limbPrev : a.swordPrev, cur = limb ? a.limbCur : a.swordCur;
     if (!prev || !cur) continue;
@@ -71,7 +71,7 @@ export function updateSwordHits(game) {
       if (a.hitSet.has(t.id)) continue;                     // each swing hits a target only once
       if (t.invulnerable) continue;                         // dodge i-frames, getting up…
       const cap = t.capsule();
-      const reach = cap.r + (limb ? 0.09 : CONFIG.SWORD_RADIUS);
+      const reach = cap.r + (limb ? 0.09 : CONFIG.SWORD_RADIUS * (a.weapon === 'greatsword' ? 1.6 : 1));
       // The blade moved since last frame; test a few in-between positions so a
       // fast swing can't "skip over" a body.
       let hitPoint = null;
@@ -96,7 +96,7 @@ export function updateSwordHits(game) {
 function checkClash(game, a) {
   for (const b of game.fighters) {
     if (b === a || b.team === a.team || !b.hitbox || b.state !== 'attack' || !b.swordCur) continue;
-    if (CONFIG.ATTACKS[b.attack]?.limb || a.hitSet.has('clash' + b.id)) continue;
+    if (b.atk()?.limb || a.hitSet.has('clash' + b.id)) continue;
     const r = segmentDistance(a.swordCur.hilt, a.swordCur.tip, b.swordCur.hilt, b.swordCur.tip);
     if (r.dist > 0.14) continue;
     a.hitSet.add('clash' + b.id);
@@ -146,7 +146,8 @@ function bladeContact(a, b, fallback) {
 // A sword connected. Decide: parried? blocked? or a clean hit?
 // -----------------------------------------------------------------------------
 export function meleeHit(game, attacker, target, point) {
-  const def = CONFIG.ATTACKS[attacker.attack];
+  const def = attacker.atk();
+  game.training?.onAttackResult(attacker, target, def);
   const frontal = isFrontal(target, attacker.pos);
 
   // ---- PARRY: both swords clash; the attacker's arm is knocked back over the
@@ -160,6 +161,7 @@ export function meleeHit(game, attacker, target, point) {
     if (game.settings.slowmo) game.slowMo(CONFIG.PARRY_SLOWMO_TIME, CONFIG.PARRY_SLOWMO_SCALE);
     const c = bladeContact(attacker, target, point);
     game.fx('parry', { id: target.id, by: attacker.id, x: c.x, y: c.y, z: c.z });
+    game.training?.setResult(attacker, 'PARRIED');
     return;
   }
 
@@ -172,7 +174,8 @@ export function meleeHit(game, attacker, target, point) {
     game.fx('block', { id: target.id, by: attacker.id, x: c.x, y: c.y, z: c.z });
     dealDamage(game, target, def.damage * CONFIG.BLOCK_DAMAGE_FACTOR, { source: attacker, noReact: true });
     pushBack(target, attacker.pos, CONFIG.BLOCK_SLIDE);
-    game.hitStop(CONFIG.HIT_STOPS.light);
+    game.hitStop(hitStopFor(def.damage) * 0.67);   // blocked hits freeze less
+    game.training?.setResult(attacker, 'BLOCKED');
     if (target.alive && target.stamina <= 0) guardBreak(game, target);
     return;
   }
@@ -185,6 +188,13 @@ export function meleeHit(game, attacker, target, point) {
     brutal = true;
     target.punished = false;
   } else if (target.punished) { dmg *= CONFIG.PARRY_PUNISH_MULT; target.punished = false; }
+  // COUNTER HIT: caught them while they were winding up their own attack
+  const counter = target.state === 'attack' && target.attackPhase === 'startup';
+  if (counter) {
+    dmg *= CONFIG.COUNTER.mult;
+    game.fx('counter', { id: target.id, by: attacker.id });
+  }
+  game.training?.setResult(attacker, brutal ? 'BRUTAL' : counter ? 'COUNTER HIT' : 'HIT');
 
   const heavy = def.hitStop !== 'light';
   const wasReeling = target.state === 'stagger' || target.state === 'hitReact';
@@ -201,7 +211,15 @@ export function meleeHit(game, attacker, target, point) {
     knockback: launch ? 0 : def.knockback,
     reaction: launch ? 'launch' : def.staggers ? 'stagger' : 'flinch',
   });
-  game.hitStop(CONFIG.HIT_STOPS[def.hitStop] ?? CONFIG.HIT_STOP);
+  // HIT-STOP grows with damage; both fighters freeze, the victim vibrates
+  const stop = Math.max(CONFIG.HIT_STOPS[def.hitStop] ?? CONFIG.HIT_STOP, hitStopFor(dmg)) + (counter ? CONFIG.COUNTER.hitStop : 0);
+  game.hitStop(Math.min(CONFIG.HIT_STOP_MAX, stop));
+  target.vibrate = Math.min(CONFIG.HIT_STOP_MAX, stop);
+}
+
+// Smash Bros-style hit-stop: (damage x 0.65 + 6) frames, scaled for this game
+export function hitStopFor(damage) {
+  return Math.min(CONFIG.HIT_STOP_MAX, ((damage * 0.65 + 6) / 60) * CONFIG.HIT_STOP_SCALE);
 }
 
 // The super move's opening thrust connected (blocked = no super)
@@ -232,18 +250,26 @@ export function dealDamage(game, target, amount, opts = {}) {
     if (target.shieldHp <= 0) target.shieldTime = 0;
     if (amount <= 0.05) return;                 // fully absorbed: no flinch either
   }
-  amount = Math.round(amount * 10) / 10;
-  target.hp = Math.max(0, target.hp - amount);
-  game.fx('dmg', { id: target.id, amount, color: opts.dot ? '#ff9944' : '#ffffff' });
-
   // COMBO COUNTER: hits in quick succession on the same target
   const src = opts.source;
+  let scale = 1;
   if (src && src !== target && !opts.dot) {
     const now = game.time ?? 0;
     src.combo = src.comboTarget === target && now - (src.comboLast ?? -9) < CONFIG.COMBO_GAP ? (src.combo ?? 0) + 1 : 1;
     src.comboTarget = target;
     src.comboLast = now;
-    if (src.combo >= 2) game.fx('combo', { by: src.id, n: src.combo });
+    // DAMAGE SCALING: later hits of a long combo do less
+    const S = CONFIG.COMBO_SCALING;
+    if (src.combo >= S.start && !opts.noScale) scale = Math.max(S.min, 1 - S.per * (src.combo - S.start + 1));
+    amount *= scale;
+  }
+  amount = Math.round(amount * 10) / 10;
+  target.hp = Math.max(0, target.hp - amount);
+  game.fx('dmg', { id: target.id, amount, color: opts.dot ? '#ff9944' : '#ffffff' });
+  if (src && src !== target && !opts.dot) {
+    src.comboDamage = (src.combo === 1 ? 0 : src.comboDamage ?? 0) + amount;
+    if (src.combo >= 2) game.fx('combo', { by: src.id, n: src.combo, scale: Math.round(scale * 100), total: Math.round(src.comboDamage) });
+    game.training?.onDamage(src, target, amount);
   }
 
   // SUPER METER: dealing and taking damage both fill it
@@ -257,6 +283,7 @@ export function dealDamage(game, target, amount, opts = {}) {
     if (target.lastHitDir.lengthSq() < 1e-6) target.lastHitDir.copy(target.forward()).negate();
     target.lastHitDir.normalize();
   }
+  if (target.hp <= 0 && game.training) game.training.onKO(target);
   if (target.hp <= 0) { target.die(game); return; }
   if (opts.dot || opts.noReact) return;
 

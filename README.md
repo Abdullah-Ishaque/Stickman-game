@@ -14,6 +14,40 @@ The browser won't load JavaScript modules from `file://`, so you need a small lo
    ```
 3. Open **http://localhost:8000**
 
+## Game modes
+
+- **Play vs Computer**: Duel or 2v2 against bots on Easy, Normal, Hard or **Nightmare**. Pick the arena (or Random) and turn arena hazards on or off.
+- **Arcade Ladder**: six fights in a row, each harder than the last, across every arena. The sixth is a boss, **The Warden**: bigger, 170 HP, a greatsword and *two* magic powers (Gravity Well + Thunder Bolt). You get 3 continues.
+- **Training**: a practice dummy that can't be knocked out. Number keys pick what it does (1 Stand, 2 Block, 3 Parry, 4 Dodge, 5 Fight back), **0** resets positions, **H** shows hitboxes, **M** opens the move list with frame data, **J** toggles infinite super meter and mana. The panel shows the frame data of your last attack (startup / active / recovery in 60 fps frames), the result (hit, blocked, parried, counter) and the frame advantage.
+- **Replays**: every match is recorded. Watch it from the end screen or **Main menu → Replays**, save it as a `.json` file, and open files your friends send you. Controls: Space pause, ← → jump 5 s, ¼× to 2× speed, a timeline to scrub, and a free orbit camera (drag the mouse, scroll to zoom).
+
+## Weapons
+
+| Weapon | Speed | Damage | Reach | Notes |
+|---|---|---|---|---|
+| 🗡️ Katana | normal | ×1.0 | 1.1 m | Balanced |
+| ⚔️ Greatsword | ×1.3 slower | ×1.4 | 1.45 m | Big knockback, blocking it costs extra stamina |
+| 🔱 Spear | ×1.08 slower | ×0.92 | 1.75 m | Longest reach |
+| 🔪 Twin Daggers | ×0.72 (fastest) | ×0.62 | 0.6 m | Cheap on stamina, built for long combos |
+
+Kicks don't change with the weapon. All the numbers are in `CONFIG.WEAPONS` in [`js/config.js`](js/config.js).
+
+## Arenas & hazards
+
+| Arena | Hazard |
+|---|---|
+| 🏯 Dusk Temple | The original stone temple. Pillars crack and fall after 3 wall slams (in every arena). |
+| 🧊 Frozen Cavern | Slippery ice (you slide further and take longer to stop) and falling icicles. Watch for the glowing circle. |
+| 🌃 Neon Rooftop | No walls. Knock someone over the edge fast enough for a **RING OUT**. |
+| 🌋 Magma Forge | Lava vents glow, then erupt and launch anyone standing on them. |
+
+## Combat details
+
+- **Combo damage scaling:** from the 3rd hit of a combo, each hit does 10% less, down to 50%. The combo counter shows the current percentage.
+- **Counter hits:** hit someone while they wind up their own attack for ×1.25 damage and a longer freeze.
+- **Hit-stop grows with damage** (Smash Bros' formula, scaled down), and the victim vibrates during the freeze.
+- **Low health:** the screen edges pulse red below 30% HP.
+
 ## Play with friends
 
 1. Click **Play Online with Friends**, then **Create Room**. You get a 5-letter **room code**.
@@ -23,11 +57,15 @@ The browser won't load JavaScript modules from `file://`, so you need a small lo
 
 **How do my friends open the game?**
 - **On the same Wi-Fi:** they open the `Network:` address that `server.js` prints, for example `http://192.168.1.20:8000`.
-- **Over the internet:** put the folder on any free static host, such as GitHub Pages, Netlify Drop or itch.io (HTML game).
+- **Over the internet:** put the game on a free static host. GitHub Pages is set up already (see **Put it online** below); Netlify Drop or itch.io (HTML game) also work.
   The connection itself is peer-to-peer. PeerJS's free public server is only used to match room codes.
 
 The **host's** computer runs the real game. Guests send their buttons and receive the result 30 times a second.
-If the host has a slow connection, everyone will notice some lag.
+Guests use **client-side prediction**: your own stickman starts walking the moment you press a key, and is quietly corrected when the host's answer arrives. Attacks still wait for the host, so a slow host connection is still noticeable.
+
+- **Spectators:** a room holds up to 8 people. Anyone who doesn't fit on a team, or presses **👁 Spectate**, watches with a free orbit camera. Friends can also join a match that's already running; they watch until the next one.
+- **Rematch:** after a match the host can press **Rematch** to restart straight away with the same people, or go **Back to Lobby**. Guests can press **Ask for a rematch**.
+- The host also picks the arena and whether hazards are on.
 
 ## Play on a phone or tablet
 
@@ -42,7 +80,37 @@ If the host has a slow connection, everyone will notice some lag.
 
 Phones start on **Low** graphics. Add `?touch=1` to the address to try the touch controls on a computer.
 
-## Controls
+## Settings
+
+**Main menu → Settings** (also in the pause menu): volume, graphics, cinematic cameras, slow-motion, camera shake strength,
+screen flashes on/off, **colorblind-friendly team colors** (blue vs orange), mouse sensitivity, invert vertical look, and **key rebinding**
+(click a key, press the new one). Everything is saved in your browser.
+
+## Gamepad
+
+Plug in an Xbox or PlayStation controller and press any button. No setup needed.
+
+| Button | Action |
+|---|---|
+| Left stick | Move |
+| Right stick | Camera |
+| X / □ | Attack (tap = light, hold = heavy) |
+| LB / L1 | Block (tap = parry) |
+| A / ✕ | Dodge |
+| Y / △ | Magic |
+| B / ○ | Kick |
+| RB / R1 | Grab |
+| LT / L2 | Sprint |
+| RT / R2 | Super move |
+| D-pad ↑ | Taunt |
+| D-pad ← → / R3 | Switch target |
+| View / Share | Toggle lock-on |
+| Menu / Options | Pause |
+| Stick ↓ ↑ ↓ + X | Finisher |
+
+The menus work with the D-pad and A / ✕ too.
+
+## Controls (keyboard & mouse, default keys)
 
 | Key | Action |
 |---|---|
@@ -87,6 +155,21 @@ Each power also decides your **Super Move (V)** and your **Finisher**:
 | 🌀 Gravity Well | Event Horizon | Singularity |
 | 🛡️ Arcane Barrier | Arcane Overload | Arcane Prison |
 
+## Put it online (GitHub Pages)
+
+The folder is a git repository with a ready-made workflow in [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
+
+1. Create an empty repository on GitHub (for example `neon-stickman-duel`).
+2. Push this folder to it:
+   ```
+   git remote add origin https://github.com/YOUR-NAME/neon-stickman-duel.git
+   git push -u origin main
+   ```
+3. On GitHub open **Settings → Pages** and set **Source** to **GitHub Actions**.
+
+Every push to `main` now publishes the game to `https://YOUR-NAME.github.io/neon-stickman-duel/` within about a minute.
+Send that link to your friends. Only the game files are published, not the research notes.
+
 ## Colors
 
 The menu/HUD palette lives at the bottom of `style.css` (`--bg`, `--surface`, `--primary`, `--secondary`, `--text`). Change those 5 values to re-theme the whole game.
@@ -117,8 +200,9 @@ Change a number and refresh the page.
 | File | What it does |
 |---|---|
 | `js/config.js` | Every balance number |
-| `js/arena.js` | Renderer, tone mapping, post-processing (AO, bloom, grading), the stone temple arena (procedural textures) |
-| `js/input.js` | Turns the keyboard and mouse into an **input object** |
+| `js/arena.js` | Renderer, tone mapping, post-processing (AO, bloom, grading), the four arenas (procedural textures) |
+| `js/hazards.js` | Breakable pillars, falling icicles, lava vents |
+| `js/input.js` | Turns the keyboard, mouse and gamepad into an **input object**; key bindings |
 | `js/skeleton.js` | The bone hierarchy (hips → spine → chest → …) with glowing capsules on the bones |
 | `js/animations.js` | Every animation clip: keyframes, easing, events (`hitboxOn`, `spawnSpell`…), Mixamo retargeting |
 | `js/animator.js` | Plays clips: easing, crossfades, hip-led "whip" delays, events, additive layers |
@@ -133,15 +217,19 @@ Change a number and refresh the page.
 | `js/combat.js` | Sword-vs-capsule hit detection, damage, block, parry, guard break, chill |
 | `js/magic.js` | All 9 magic powers |
 | `js/effects.js` | Particles, sword trails, lightning bolts, and playing game events |
-| `js/ai.js` | Computer opponents (think every 0.2–0.4 s, react to wind-ups) |
-| `js/game.js` | Rounds, the main update loop, camera, online snapshots |
-| `js/net.js` | Online rooms with PeerJS |
+| `js/ai.js` | Computer opponents (think every 0.2–0.4 s, react to wind-ups) and the training dummy |
+| `js/training.js` | Training mode: frame data, hitboxes, move list |
+| `js/game.js` | Rounds, the main update loop, camera, snapshots, replays, client-side prediction, spectator camera |
+| `js/net.js` | Online rooms with PeerJS, spectators, rematches |
 | `js/ui.js` | Menus, HUD, floating HP bars, popups |
 | `js/audio.js` | Every sound is synthesized with the Web Audio API |
 | `js/main.js` | Entry point: menu buttons and the animation loop |
 
 The key idea: the player, the AI and online friends all produce the **same input object**.
 So the `Fighter` code never needs to know who is controlling it.
+
+A second idea: the host sends guests a **snapshot** of the whole fight 30 times a second. A replay is simply those snapshots saved in a list,
+so watching a replay works exactly like being an online guest of a match from the past.
 
 Tip: open the browser console (F12) and type `game` to inspect the running game.
 For example, `game.localFighter.hp = 1000`.

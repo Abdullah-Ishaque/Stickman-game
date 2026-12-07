@@ -13,11 +13,16 @@
 //     states…) 30 times per second plus EVENTS (sparks, sounds, popups).
 //   * Nobody can cheat by editing their own HP, and everyone sees the same fight.
 //   * Empty slots are filled with AI bots.
+//   * Extra people (or anyone who picks "Spectate") WATCH the fight. Friends
+//     can even join a running match — they spectate until the next one.
+//   * After a match the host can start a REMATCH with everyone straight away.
 // =============================================================================
-import { CONFIG, SPELL_KEYS } from './config.js';
+import { CONFIG, SPELL_KEYS, WEAPON_KEYS, ARENA_KEYS, DIFFICULTIES } from './config.js';
 import { emptyInput } from './input.js';
 
 const THEMES = ['fire', 'ice', 'lightning'];
+const MAX_PEOPLE = 8;          // 4 fighters + spectators
+const TEAMS = ['blue', 'red', 'spec'];
 
 // Room codes avoid letters that are easy to confuse (O/0, I/1)
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -36,10 +41,12 @@ export class RemoteController {
   // Called when an input message arrives. "Edge" buttons (pressed once) are
   // remembered until the game uses them, so a quick click is never lost.
   receive(inp) {
+    if (inp.seq != null) this.lastSeq = inp.seq;
     for (const k of EDGE_KEYS) if (inp[k]) this.edges[k] = true;
     this.latest = { ...this.latest, ...inp, light: false, heavy: false, dodge: false, cast: false, switchTarget: false, super: false, finisher: false, kick: false, grab: false, taunt: false };
   }
   getInput() {
+    this.ackSeq = this.lastSeq;            // tells the guest which input we've used (prediction)
     const i = { ...this.latest, ...this.edges };
     this.edges = {};
     return i;
@@ -66,26 +73,26 @@ export class Net {
   get active() { return !!this.peer; }
 
   // ---------------------------------------------------------------- hosting
-  host(name, spell, theme = 'fire') {
+  host(name, spell, theme = 'fire', weapon = 'sword') {
     if (typeof Peer === 'undefined') { this.onStatus('Could not load PeerJS (are you offline?)', true); return; }
     this.isHost = true;
     this.code = makeCode();
     this.myPid = 'host';
-    this.lobby = { mode: 'duel', difficulty: 'normal', players: [{ pid: 'host', name, team: 'blue', spell, theme }] };
+    this.lobby = { mode: 'duel', difficulty: 'normal', arena: 'temple', hazards: true, players: [{ pid: 'host', name, team: 'blue', spell, theme, weapon }] };
     this.onStatus('Creating room…');
     this.peer = new Peer(CONFIG.NET_ROOM_PREFIX + this.code);
     this.peer.on('open', () => { this.onStatus(''); this.onLobby(); });
     this.peer.on('connection', (conn) => this.acceptGuest(conn));
     this.peer.on('error', (e) => {
-      if (e.type === 'unavailable-id') { this.leave(); this.host(name, spell, theme); return; } // code taken, try another
+      if (e.type === 'unavailable-id') { this.leave(); this.host(name, spell, theme, weapon); return; } // code taken, try another
       this.onStatus('Network error: ' + e.type, true);
     });
   }
 
   acceptGuest(conn) {
     conn.on('open', () => {
-      if (this.lobby.players.length >= 4 || this.game.phase !== 'menu') {
-        conn.send({ t: 'reject', reason: this.game.phase !== 'menu' ? 'Match already running' : 'Room is full' });
+      if (this.lobby.players.length >= MAX_PEOPLE) {
+        conn.send({ t: 'reject', reason: 'Room is full' });
         setTimeout(() => conn.close(), 300);
         return;
       }
@@ -101,24 +108,36 @@ export class Net {
     switch (msg.t) {
       case 'hello': {
         if (this.lobby.players.some((p) => p.pid === pid)) return;
+        const size = this.lobby.mode === 'duel' ? 1 : 2;
         const blue = this.lobby.players.filter((p) => p.team === 'blue').length;
         const red = this.lobby.players.filter((p) => p.team === 'red').length;
+        const running = this.game.phase !== 'menu';
+        // a free slot on a team, or watch as a spectator
+        const team = running ? 'spec' : red <= blue && red < size ? 'red' : blue < size ? 'blue' : red < size ? 'red' : 'spec';
         this.lobby.players.push({
-          pid, name: String(msg.name || 'Player').slice(0, 14),
-          team: red <= blue ? 'red' : 'blue',
+          pid, name: String(msg.name || 'Player').slice(0, 14), team,
           spell: SPELL_KEYS.includes(msg.spell) ? msg.spell : 'fireball',
           theme: THEMES.includes(msg.theme) ? msg.theme : 'fire',
+          weapon: WEAPON_KEYS.includes(msg.weapon) ? msg.weapon : 'sword',
         });
         this.broadcastLobby();
+        // joined while a match is running: watch it right away
+        if (running && this.game.setup) conn.send({ t: 'start', setup: this.game.setup });
         break;
       }
       case 'pref': { // a guest changed team or magic power
         const p = this.lobby.players.find((q) => q.pid === pid);
         if (!p) return;
-        if (msg.team === 'blue' || msg.team === 'red') p.team = msg.team;
+        if (TEAMS.includes(msg.team)) p.team = msg.team;
         if (SPELL_KEYS.includes(msg.spell)) p.spell = msg.spell;
+        if (WEAPON_KEYS.includes(msg.weapon)) p.weapon = msg.weapon;
         if (THEMES.includes(msg.theme)) p.theme = msg.theme;
         this.broadcastLobby();
+        break;
+      }
+      case 'rematch': {
+        const p = this.lobby.players.find((q) => q.pid === pid);
+        if (p) this.game.ui.toast(`${p.name} wants a rematch!`);
         break;
       }
       case 'input': {
@@ -144,10 +163,13 @@ export class Net {
   setPref(changes) {
     if (this.isHost) {
       if (changes.mode) this.lobby.mode = changes.mode;
-      if (changes.difficulty) this.lobby.difficulty = changes.difficulty;
+      if (DIFFICULTIES.includes(changes.difficulty)) this.lobby.difficulty = changes.difficulty;
+      if (changes.arena === 'random' || ARENA_KEYS.includes(changes.arena)) this.lobby.arena = changes.arena;
+      if (changes.hazards != null) this.lobby.hazards = !!changes.hazards;
       const me = this.lobby.players.find((p) => p.pid === 'host');
-      if (changes.team) me.team = changes.team;
+      if (TEAMS.includes(changes.team)) me.team = changes.team;
       if (changes.spell) me.spell = changes.spell;
+      if (WEAPON_KEYS.includes(changes.weapon)) me.weapon = changes.weapon;
       if (changes.theme) me.theme = changes.theme;
       this.broadcastLobby();
     } else if (this.hostConn) {
@@ -179,19 +201,22 @@ export class Net {
     const err = this.checkTeams();
     if (err) { this.onStatus(err, true); return; }
     const setup = this.game.buildSetup({
-      mode: this.lobby.mode, difficulty: this.lobby.difficulty,
-      humans: this.lobby.players.map((p) => ({ pid: p.pid, name: p.name, team: p.team, spell: p.spell, theme: p.theme })),
+      mode: this.lobby.mode, difficulty: this.lobby.difficulty, arena: this.lobby.arena, hazards: this.lobby.hazards,
+      humans: this.lobby.players.filter((p) => p.team !== 'spec')
+        .map((p) => ({ pid: p.pid, name: p.name, team: p.team, spell: p.spell, theme: p.theme, weapon: p.weapon })),
     });
     this.broadcast({ t: 'start', setup });
     this.game.startMatch(setup, 'host', 'host');
   }
 
-  // Host: called every frame during a match; sends a snapshot 30x per second.
-  hostTick(dt) {
-    this.sendTimer -= dt;
-    if (this.sendTimer > 0) return;
-    this.sendTimer = 1 / CONFIG.NET_SEND_RATE;
-    this.broadcast({ t: 'snap', s: this.game.snapshot() });
+  // Host: game.js makes a snapshot 30x per second and hands it to us.
+  sendSnapshot(s) {
+    this.broadcast({ t: 'snap', s });
+  }
+
+  // Guest: tell the host we'd like another round
+  voteRematch() {
+    this.hostConn?.send({ t: 'rematch' });
   }
 
   backToLobby() {
@@ -199,7 +224,7 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- joining
-  join(code, name, spell, theme = 'fire') {
+  join(code, name, spell, theme = 'fire', weapon = 'sword') {
     if (typeof Peer === 'undefined') { this.onStatus('Could not load PeerJS (are you offline?)', true); return; }
     code = code.trim().toUpperCase();
     if (code.length < 4) { this.onStatus('Enter the room code from your friend', true); return; }
@@ -211,7 +236,7 @@ export class Net {
       this.myPid = id;
       const conn = this.peer.connect(CONFIG.NET_ROOM_PREFIX + code, { reliable: true });
       this.hostConn = conn;
-      conn.on('open', () => { this.onStatus('Connected!'); conn.send({ t: 'hello', name, spell, theme }); });
+      conn.on('open', () => { this.onStatus('Connected!'); conn.send({ t: 'hello', name, spell, theme, weapon }); });
       conn.on('data', (msg) => this.guestReceive(msg));
       conn.on('close', () => this.lostHost());
       conn.on('error', () => this.lostHost());
@@ -234,6 +259,8 @@ export class Net {
   }
 
   // Guest: gather input every frame, send it 30x per second.
+  // Every packet gets a number (seq) so the host can say which one it used.
+  // Returns the seq when a packet was sent this frame.
   guestTick(dt, input) {
     if (!this.pendingInput) this.pendingInput = { ...input };
     else {
@@ -243,8 +270,11 @@ export class Net {
     this.sendTimer -= dt;
     if (this.sendTimer > 0) return;
     this.sendTimer = 1 / CONFIG.NET_SEND_RATE;
+    this.seq = (this.seq ?? 0) + 1;
+    this.pendingInput.seq = this.seq;
     if (this.hostConn?.open) this.hostConn.send({ t: 'input', i: this.pendingInput });
     this.pendingInput = null;
+    return this.seq;
   }
 
   lostHost() {

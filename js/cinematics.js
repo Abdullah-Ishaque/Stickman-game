@@ -38,19 +38,19 @@ export function startSuper(game, attacker, victim) {
   attacker.setState('super');
   attacker.superVictimId = victim.id;
   victim.setState('superVictim');
-  victim.superSpell = attacker.spell;          // the victim reacts on this power's beats
+  victim.superSpell = attacker.theme;          // the victim reacts on this power's beats
   victim.buffered = null;
   lineUp(attacker, victim, 1.6);
   game.cinematicLock = new Set([attacker, victim]);
-  if (game.settings.slowmo) game.slowMo(CONFIG.SUPER.MOVES[attacker.spell].duration, CONFIG.SUPER.SLOWMO);
-  game.fx('superStart', { id: attacker.id, victim: victim.id, theme: attacker.spell });
+  if (game.settings.slowmo) game.slowMo(CONFIG.SUPER.MOVES[attacker.theme].duration, CONFIG.SUPER.SLOWMO);
+  game.fx('superStart', { id: attacker.id, victim: victim.id, theme: attacker.theme });
 }
 
 // 0.12 s before each blow: projectiles start flying, Shadow teleports
 export function superPre(game, attacker, index) {
   const v = game.getFighter(attacker.superVictimId);
   if (!v) return;
-  if (attacker.spell === 'shadow') {
+  if (attacker.theme === 'shadow') {
     // appear on a different side of the enemy for every slash: right, left, behind, front
     const ang = [Math.PI / 2, -Math.PI / 2, Math.PI, 0][index];
     const f = v.forward();
@@ -60,22 +60,22 @@ export function superPre(game, attacker, index) {
     attacker.yaw = yawTo(attacker.pos, v.pos);
     game.fx('shadow', { id: attacker.id, x: attacker.pos.x, z: attacker.pos.z, arrive: true });
   }
-  const hand = attacker.skel.worldPos(attacker.spell === 'fireball' && index === 1 ? 'rHand' : 'lHand');
-  game.fx('superPre', { spell: attacker.spell, i: index, id: v.id, by: attacker.id, ax: hand.x, ay: hand.y, az: hand.z });
+  const hand = attacker.skel.worldPos(attacker.theme === 'fireball' && index === 1 ? 'rHand' : 'lHand');
+  game.fx('superPre', { spell: attacker.theme, i: index, id: v.id, by: attacker.id, ax: hand.x, ay: hand.y, az: hand.z });
 }
 
 export function superHit(game, attacker, index) {
   const h = CONFIG.SUPER.HITS[index];
   const v = game.getFighter(attacker.superVictimId);
   if (!v || !h) return;
-  const spell = attacker.spell;
+  const spell = attacker.theme;
   const color = CONFIG.SPELLS[spell].color;
   const last = index === CONFIG.SUPER.HITS.length - 1;
   const at = v.chestPos();
   game.fx('hit', { id: v.id, by: attacker.id, x: at.x, y: at.y, z: at.z, heavy: true, color, dmg: h.damage });
   if (last) {
     // power bonuses on the finale
-    if (spell === 'heal') attacker.hp = Math.min(CONFIG.MAX_HP, attacker.hp + 15);          // holy light heals you
+    if (spell === 'heal') attacker.hp = Math.min(attacker.maxHp, attacker.hp + 15);          // holy light heals you
     if (spell === 'shield') { attacker.shieldHp = 20; attacker.shieldTime = 6; }             // arcane armor protects you
     if (spell === 'fireball') { v.burnTime = 3; v.burnSource = attacker; }
     if (spell === 'ice') { v.chillTime = 3; v.chillStacks = 2; }
@@ -92,7 +92,7 @@ export function endSuper(game, attacker, v) {
   if (v && v.state === 'superVictim') {
     v.setState('idle');
     // wind blows them far away, gravity keeps them close
-    pushBack(v, attacker.pos, attacker.spell === 'wind' ? 5 : attacker.spell === 'gravity' ? 0.6 : 2.5);
+    pushBack(v, attacker.pos, attacker.theme === 'wind' ? 5 : attacker.theme === 'gravity' ? 0.6 : 2.5);
     knockdown(game, v);
   }
   game.fx('superEnd', { id: attacker.id, victim: v?.id });
@@ -132,8 +132,8 @@ export function startFinisher(game, performer, victim) {
   performer.yaw = yawTo(performer.pos, victim.pos);
   game.phase = 'finisher';
   game.phaseTime = CONFIG.FINISHER.DURATION;
-  game.finisher = { type: performer.spell, performer, victim, t: 0, next: 0 };
-  game.fx('finisherStart', { type: performer.spell, id: victim.id, by: performer.id });
+  game.finisher = { type: performer.theme, performer, victim, t: 0, next: 0 };
+  game.fx('finisherStart', { type: performer.theme, id: victim.id, by: performer.id });
 }
 
 export function updateFinisher(game, dt) {

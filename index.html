@@ -53,6 +53,10 @@
       <div class="bar" id="super-wrap"><label>SP</label><div class="track"><div id="bar-super" class="fill sp"></div></div><span class="sp-key">V</span></div>
     </div>
 
+    <div id="training-panel"></div>
+    <div id="training-moves"></div>
+    <div id="spectate-tag">👁 SPECTATING</div>
+
     <div id="spell-slot">
       <div id="spell-icon"></div>
       <div id="spell-cd"></div>
@@ -73,23 +77,126 @@
 
   <div id="toasts"></div>
 
+  <!-- replay controls (shown while watching a replay) -->
+  <div id="replay-bar">
+    <button id="rp-play" class="small" title="Space">⏸</button>
+    <span id="rp-time">0:00</span>
+    <input id="rp-seek" type="range" min="0" max="1" step="0.01" value="0" />
+    <span id="rp-len">0:00</span>
+    <div id="rp-speed" class="choice">
+      <button class="small" data-value="0.25">¼×</button><button class="small" data-value="0.5">½×</button>
+      <button class="small selected" data-value="1">1×</button><button class="small" data-value="2">2×</button>
+    </div>
+    <button id="rp-cam" class="small">🎥 Free camera</button>
+    <button id="rp-save" class="small">💾 Save</button>
+    <button id="rp-exit" class="small">✕ Exit</button>
+    <div class="rp-hint">Space pause · ← → jump 5 s · drag the mouse to turn the free camera</div>
+  </div>
+
   <!-- ===================================================== MENUS -->
   <div id="screen-main" class="screen">
     <h1>NEON <span>STICKMAN</span> DUEL</h1>
     <p class="sub">Swords · Magic · Parries</p>
     <div class="menu-buttons">
       <button id="btn-play" class="big">⚔️ Play vs Computer</button>
+      <button id="btn-arcade" class="big">🏆 Arcade Ladder</button>
       <button id="btn-online" class="big">🌐 Play Online with Friends</button>
+      <button id="btn-training">🎯 Training</button>
+      <button id="btn-replays">📼 Replays</button>
       <button id="btn-mixamo">🎞️ Mixamo Animations</button>
+      <button id="btn-settings">⚙️ Settings</button>
       <button id="btn-help">❔ How to Play</button>
       <button id="btn-fullscreen" class="touch-only">⛶ Fullscreen</button>
     </div>
-    <div class="settings">
-      <label><input type="checkbox" id="set-cinematics" /> 🎬 Cinematics</label>
-      <label><input type="checkbox" id="set-slowmo" /> 🐢 Slow-motion</label>
-      <label>🖥️ Graphics <select id="set-graphics"><option value="high">High</option><option value="low">Low (faster)</option></select></label>
+    <p id="pad-status" class="sub"></p>
+  </div>
+
+  <div id="screen-settings" class="screen">
+    <h2>Settings</h2>
+    <div class="settings-cols">
+      <div class="panel">
+        <h3>Display &amp; sound</h3>
+        <label class="set-row">🔊 Volume <input id="volume" type="range" min="0" max="1" step="0.05" /></label>
+        <label class="set-row">🖥️ Graphics <select id="set-graphics"><option value="high">High</option><option value="low">Low (faster)</option></select></label>
+        <label class="set-row"><span>🎬 Cinematic cameras</span><input type="checkbox" id="set-cinematics" /></label>
+        <label class="set-row"><span>🐢 Slow-motion</span><input type="checkbox" id="set-slowmo" /></label>
+        <h3>Accessibility</h3>
+        <label class="set-row">📳 Camera shake <input id="set-shake" type="range" min="0" max="1.5" step="0.1" /></label>
+        <label class="set-row"><span>⚡ Screen flashes <small>(impact frames)</small></span><input type="checkbox" id="set-flashes" /></label>
+        <label class="set-row"><span>🎨 Colorblind team colors <small>(blue vs orange)</small></span><input type="checkbox" id="set-colorblind" /></label>
+        <h3>Camera</h3>
+        <label class="set-row">🖱️ Sensitivity <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" /></label>
+        <label class="set-row"><span>↕️ Invert vertical look</span><input type="checkbox" id="set-invert" /></label>
+      </div>
+      <div class="panel">
+        <h3>Keys <span class="sub">(click a key, then press the new one)</span></h3>
+        <table id="bind-table" class="bind-table"></table>
+        <p class="sub">Mouse: left = attack, right = block. Esc = pause.</p>
+        <button id="bind-reset" class="small">Reset keys</button>
+      </div>
+      <div class="panel">
+        <h3>Gamepad <span id="pad-name" class="sub"></span></h3>
+        <table id="pad-table" class="bind-table"></table>
+        <p class="sub">Plug in an Xbox or PlayStation controller and press any button. In menus: D-pad to move, A / ✕ to choose.</p>
+      </div>
     </div>
-    <div class="volume">🔊 <input id="volume" type="range" min="0" max="1" step="0.05" value="0.6" /></div>
+    <div class="menu-buttons horizontal"><button id="settings-back">Back</button></div>
+  </div>
+
+  <div id="screen-training" class="screen">
+    <h2>Training</h2>
+    <p class="sub">A practice dummy that can't be knocked out, frame data for every attack, hitboxes and a move list.</p>
+    <div class="row"><label>Dummy</label>
+      <div id="train-dummy" class="choice">
+        <button data-value="stand">Stand</button><button data-value="block">Block</button><button data-value="parry">Parry</button>
+        <button data-value="dodge">Dodge</button><button data-value="fight">Fight back</button>
+      </div>
+    </div>
+    <div class="row"><label>Arena</label><div id="train-arena" class="choice arena-choice"></div></div>
+    <h3>Weapon</h3>
+    <div id="train-weapons" class="weapons"></div>
+    <h3>Magic power</h3>
+    <div id="train-spells" class="spells"></div>
+    <div class="menu-buttons horizontal">
+      <button id="train-back">Back</button>
+      <button id="train-start" class="big primary">START TRAINING</button>
+    </div>
+  </div>
+
+  <div id="screen-arcade" class="screen">
+    <h2>Arcade Ladder</h2>
+    <p class="sub">Six fights in a row, each one harder, across every arena. The last opponent is a boss with two magic powers. You get 3 continues.</p>
+    <h3>Weapon</h3>
+    <div id="arcade-weapons" class="weapons"></div>
+    <h3>Magic power</h3>
+    <div id="arcade-spells" class="spells"></div>
+    <div class="menu-buttons horizontal">
+      <button id="arcade-back">Back</button>
+      <button id="arcade-start" class="big primary">BEGIN</button>
+    </div>
+  </div>
+
+  <div id="screen-stage" class="screen">
+    <p id="stage-num" class="sub stage-num"></p>
+    <div id="stage-ladder" class="ladder"></div>
+    <h1 id="stage-vs"></h1>
+    <p id="stage-info" class="sub"></p>
+    <div class="menu-buttons">
+      <button id="stage-go" class="big primary">FIGHT!</button>
+      <button id="stage-quit">Give up</button>
+    </div>
+  </div>
+
+  <div id="screen-replays" class="screen">
+    <h2>Replays</h2>
+    <p class="sub">Every match is recorded. Watch the last one again, save it as a file, or open a file a friend sent you.</p>
+    <div class="menu-buttons">
+      <button id="rep-last" class="big primary">▶ Watch last match</button>
+      <button id="rep-save">💾 Save last match to a file</button>
+      <label class="file-btn">📂 Open a replay file<input id="rep-file" type="file" accept=".json,.stickreplay" hidden /></label>
+    </div>
+    <p id="rep-status" class="status"></p>
+    <div class="menu-buttons horizontal"><button id="rep-back">Back</button></div>
   </div>
 
   <div id="screen-setup" class="screen">
@@ -105,8 +212,13 @@
         <button data-value="easy">Easy</button>
         <button data-value="normal">Normal</button>
         <button data-value="hard">Hard</button>
+        <button data-value="nightmare">Nightmare</button>
       </div>
     </div>
+    <div class="row"><label>Arena</label><div id="setup-arena" class="choice arena-choice"></div></div>
+    <div class="row"><label>Hazards</label><label><input type="checkbox" id="setup-hazards" checked /> Arena hazards on</label></div>
+    <h3>Weapon</h3>
+    <div id="setup-weapons" class="weapons"></div>
     <h3>Choose your ONE magic power <span class="sub">(it also decides your Super Move &amp; Finisher)</span></h3>
     <div id="setup-spells" class="spells"></div>
     <div class="menu-buttons horizontal">
@@ -118,6 +230,8 @@
   <div id="screen-online" class="screen">
     <h2>Play Online with Friends</h2>
     <div class="row"><label>Your name</label><input id="online-name" maxlength="14" /></div>
+    <h3>Your weapon</h3>
+    <div id="online-weapons" class="weapons"></div>
     <h3>Your magic power</h3>
     <div id="online-spells" class="spells"></div>
     <div class="online-cols">
@@ -150,13 +264,22 @@
         <button data-value="easy">Easy</button>
         <button data-value="normal">Normal</button>
         <button data-value="hard">Hard</button>
+        <button data-value="nightmare">Nightmare</button>
       </div>
     </div>
+    <div class="row"><label>Arena</label><div id="lobby-arena" class="choice arena-choice"></div></div>
+    <div class="row"><label>Hazards</label><label><input type="checkbox" id="lobby-hazards" checked /> Arena hazards on</label></div>
     <div class="teams">
       <div class="team blue"><h3>Blue team</h3><ul id="lobby-blue"></ul></div>
       <div class="team red"><h3>Red team</h3><ul id="lobby-red"></ul></div>
+      <div class="team spec"><h3>Spectators</h3><ul id="lobby-spec"></ul></div>
     </div>
-    <button id="lobby-switch">⇄ Switch team</button>
+    <div class="menu-buttons horizontal">
+      <button id="lobby-switch">⇄ Switch team</button>
+      <button id="lobby-spectate">👁 Spectate</button>
+    </div>
+    <h3>Your weapon</h3>
+    <div id="lobby-weapons" class="weapons"></div>
     <h3>Your magic power</h3>
     <div id="lobby-spells" class="spells"></div>
     <p id="lobby-status" class="status"></p>
@@ -200,6 +323,10 @@
       <li>Hit a parried (dazed) enemy with a HEAVY attack for a <b>BRUTAL STRIKE</b> (×1.8 damage).</li>
       <li>The 3rd hit of a light combo knocks enemies down. Heavy attacks make them stagger.</li>
       <li>Parry any thrown spell (fireball, ice sword, thunder bolt) to send it back! Frost Blades curve toward you — roll sideways at the last moment.</li>
+      <li>Hit an enemy while they wind up their own attack for a <b>COUNTER</b> (×1.25). Long combos do less damage per hit from the 3rd hit on.</li>
+      <li>Slam enemies into pillars: after 3 wall slams a pillar breaks. On the Neon Rooftop there are no walls — knock them off for a <b>RING OUT</b>.</li>
+      <li>Weapons: Katana is balanced, the Greatsword is slow but crushing, the Spear reaches furthest, Twin Daggers are fastest.</li>
+      <li>Gamepads work too — see Settings for the button layout. Keys can be changed in Settings.</li>
     </ul>
     <div class="menu-buttons horizontal"><button id="help-back">Back</button></div>
   </div>
@@ -242,7 +369,11 @@
     <p id="end-score" class="score"></p>
     <div class="menu-buttons">
       <button id="end-again" class="big primary">Rematch</button>
+      <button id="end-lobby">Back to Lobby</button>
+      <button id="end-vote">🙋 Ask for a rematch</button>
       <span id="end-wait" class="sub">Waiting for the host…</span>
+      <button id="end-replay">📼 Watch replay</button>
+      <button id="end-save">💾 Save replay</button>
       <button id="end-menu">Main Menu</button>
     </div>
   </div>
