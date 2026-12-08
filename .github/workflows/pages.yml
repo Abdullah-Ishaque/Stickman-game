@@ -29,6 +29,15 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html style.css js .nojekyll _site/
+      # CACHE BUSTING: GitHub Pages lets browsers keep files for 10 minutes, so
+      # after an update players could get the OLD style/scripts. Stamping every
+      # file link with this commit's id makes browsers fetch the new versions.
+      - name: Stamp file links with the version
+        run: |
+          V="${GITHUB_SHA::8}"
+          sed -i "s|href=\"style.css\"|href=\"style.css?v=$V\"|; s|src=\"js/main.js\"|src=\"js/main.js?v=$V\"|" _site/index.html
+          sed -i -E "s#(['\"])\./([A-Za-z0-9_]+)\.js\1#\1./\2.js?v=$V\1#g" _site/js/*.js
+          grep -c "?v=$V" _site/index.html _site/js/main.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
