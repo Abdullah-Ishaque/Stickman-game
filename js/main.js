@@ -20,7 +20,7 @@
 // =============================================================================
 import { Game } from './game.js';
 import { UI } from './ui.js';
-import { Net } from './net.js';
+import { Net, customTurn } from './net.js';
 import { audio } from './audio.js';
 import { restore as restoreMixamo } from './mixamo.js';
 import { setupMixamoUI } from './mixamoUI.js';
@@ -173,6 +173,37 @@ function renderBindings() {
     t.appendChild(tr);
   }
 }
+// ---- Online relay (TURN) settings
+function loadTurn() {
+  const t = customTurn();
+  $('turn-urls').value = t?.urls ?? ''; $('turn-user').value = t?.username ?? ''; $('turn-pass').value = t?.credential ?? '';
+}
+const readTurn = () => ({ urls: $('turn-urls').value.trim(), username: $('turn-user').value.trim(), credential: $('turn-pass').value });
+$('turn-save').onclick = () => {
+  const t = readTurn();
+  if (!t.urls) { localStorage.removeItem('stick.turn'); $('turn-status').textContent = 'No relay set (direct connections only).'; return; }
+  if (!/^turns?:/i.test(t.urls)) { $('turn-status').textContent = 'The address should start with turn: or turns:'; return; }
+  localStorage.setItem('stick.turn', JSON.stringify(t));
+  $('turn-status').textContent = 'Saved. It is used for the next room you create or join.';
+};
+$('turn-clear').onclick = () => { localStorage.removeItem('stick.turn'); loadTurn(); $('turn-status').textContent = 'Relay removed.'; };
+// Test: ask the relay for an address. If it answers, it works from this network.
+$('turn-test').onclick = async () => {
+  const t = readTurn();
+  if (!t.urls) { $('turn-status').textContent = 'Enter a TURN address first.'; return; }
+  $('turn-status').textContent = 'Testing…';
+  try {
+    const pc = new RTCPeerConnection({ iceServers: [{ urls: t.urls.split(/[\s,]+/).filter(Boolean), username: t.username, credential: t.credential }], iceTransportPolicy: 'relay' });
+    pc.createDataChannel('test');
+    let relays = 0;
+    pc.onicecandidate = (e) => { if (e.candidate) relays++; };
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise((r) => { pc.onicegatheringstatechange = () => { if (pc.iceGatheringState === 'complete') r(); }; setTimeout(r, 8000); });
+    pc.close();
+    $('turn-status').textContent = relays ? '✅ The relay works from this network.' : '❌ No answer from the relay. Check the address, username and password.';
+  } catch (err) { $('turn-status').textContent = '❌ ' + err.message; }
+};
+loadTurn();
 $('pad-table').innerHTML = PAD_LAYOUT.map(([k, v]) => `<tr><td><kbd>${k}</kbd></td><td>${v}</td></tr>`).join('');
 $('bind-reset').onclick = () => { game.input.resetBindings(); renderBindings(); };
 let settingsFrom = 'screen-main';

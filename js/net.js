@@ -28,6 +28,28 @@ const TEAMS = ['blue', 'red', 'spec'];
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // buttons that are "pressed once" (must never be lost between network packets)
 const EDGE_KEYS = ['light', 'heavy', 'dodge', 'cast', 'switchTarget', 'super', 'finisher', 'kick', 'grab', 'taunt', 'jump', 'enchant'];
+// ---------------------------------------------------------------- connection setup
+// WebRTC connects two browsers DIRECTLY. To find a path through home routers it
+// asks STUN servers "what's my public address?". Some networks (strict routers,
+// mobile data, school/office Wi-Fi) still can't connect directly — then a TURN
+// RELAY server has to pass the traffic along. Free public relays come and go,
+// so players can also paste their own (Settings -> Online).
+const STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478'];
+const PUBLIC_TURN = [
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
+];
+export function customTurn() {
+  try { const t = JSON.parse(localStorage.getItem('stick.turn') || 'null'); return t?.urls ? t : null; } catch { return null; }
+}
+function rtcConfig() {
+  const own = customTurn();
+  return { iceServers: [{ urls: STUN }, ...(own ? [{ urls: own.urls.split(/[\s,]+/).filter(Boolean), username: own.username, credential: own.credential }] : []), ...PUBLIC_TURN] };
+}
+const SIGNAL_TIMEOUT = 10000;   // ms to reach the PeerJS room server
+const LINK_TIMEOUT = 10000;     // ms to open the direct link to the host (tried twice)
+const NO_LINK_HELP = "Couldn't connect to the host. Your two networks can't link directly (strict router, mobile data or school/office Wi-Fi). Try: both on the same Wi-Fi, the HOST on a different network (e.g. a phone hotspot), turn off VPNs — or add a relay server in Settings → Online.";
+
 const makeCode = () => Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
 
 // =============================================================================
@@ -81,8 +103,12 @@ export class Net {
     this.myPid = 'host';
     this.lobby = { mode: 'duel', difficulty: 'normal', arena: 'temple', hazards: true, players: [{ pid: 'host', name, team: 'blue', spell, theme, weapon }] };
     this.onStatus('Creating room…');
-    this.peer = new Peer(CONFIG.NET_ROOM_PREFIX + this.code);
-    this.peer.on('open', () => { this.onStatus(''); this.onLobby(); });
+    this.peer = new Peer(CONFIG.NET_ROOM_PREFIX + this.code, { config: rtcConfig() });
+    const peer = this.peer;
+    const slow = setTimeout(() => { if (this.peer === peer && !peer.open) this.onStatus("Can't reach the room server. Your network may block it — try another network or turn off VPN / ad-blockers.", true); }, SIGNAL_TIMEOUT);
+    this.peer.on('open', () => { clearTimeout(slow); this.onStatus(''); this.onLobby(); });
+    // the connection to the room server dropped (sleep, Wi-Fi change): reconnect
+    this.peer.on('disconnected', () => { if (this.peer === peer && !peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch { /* ignore */ } }, 1000); });
     this.peer.on('connection', (conn) => this.acceptGuest(conn));
     this.peer.on('error', (e) => {
       if (e.type === 'unavailable-id') { this.leave(); this.host(name, spell, theme, weapon); return; } // code taken, try another
@@ -91,7 +117,12 @@ export class Net {
   }
 
   acceptGuest(conn) {
+    // tell the host if a friend tried to join but the link never opened
+    const failed = setTimeout(() => {
+      if (!conn.open) this.game.ui.toast('A friend tried to join but the connection was blocked by their network. See the tips on the online screen.');
+    }, LINK_TIMEOUT + 2000);
     conn.on('open', () => {
+      clearTimeout(failed);
       if (this.lobby.players.length >= MAX_PEOPLE) {
         conn.send({ t: 'reject', reason: 'Room is full' });
         setTimeout(() => conn.close(), 300);
@@ -225,25 +256,53 @@ export class Net {
   }
 
   // ---------------------------------------------------------------- joining
-  join(code, name, spell, theme = 'fire', weapon = 'sword') {
+  // Joining happens in steps, each with a time limit, so it never hangs on
+  // "Connecting…" forever: 1) reach the room server, 2) open the direct link
+  // to the host. A failed link is retried once before we explain the problem.
+  join(code, name, spell, theme = 'fire', weapon = 'sword', attempt = 1) {
     if (typeof Peer === 'undefined') { this.onStatus('Could not load PeerJS (are you offline?)', true); return; }
-    code = code.trim().toUpperCase();
+    code = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (code.length < 4) { this.onStatus('Enter the room code from your friend', true); return; }
     this.isHost = false;
     this.code = code;
-    this.onStatus('Connecting…');
-    this.peer = new Peer();
-    this.peer.on('open', (id) => {
+    this.onStatus(attempt > 1 ? 'Trying again…' : 'Reaching the room server…');
+    const peer = new Peer({ config: rtcConfig() });
+    this.peer = peer;
+    const stillMine = () => this.peer === peer;
+    let linkTimer = null;
+    const signalTimer = setTimeout(() => {
+      if (!stillMine() || peer.open) return;
+      this.leave(true);
+      this.onStatus("Can't reach the room server. Your network may block it — try another network or turn off VPN / ad-blockers.", true);
+    }, SIGNAL_TIMEOUT);
+    peer.on('open', (id) => {
+      clearTimeout(signalTimer);
+      if (!stillMine()) return;
       this.myPid = id;
-      const conn = this.peer.connect(CONFIG.NET_ROOM_PREFIX + code, { reliable: true });
+      this.onStatus('Room server OK — connecting to your friend…');
+      const conn = peer.connect(CONFIG.NET_ROOM_PREFIX + code, { reliable: true });
       this.hostConn = conn;
-      conn.on('open', () => { this.onStatus('Connected!'); conn.send({ t: 'hello', name, spell, theme, weapon }); });
+      linkTimer = setTimeout(() => {
+        if (!stillMine() || conn.open) return;
+        const ice = conn.peerConnection?.iceConnectionState;
+        this.leave(true);
+        if (attempt < 2) this.join(code, name, spell, theme, weapon, attempt + 1);
+        else this.onStatus(NO_LINK_HELP + (ice ? ` (link: ${ice})` : ''), true);
+      }, LINK_TIMEOUT);
+      conn.on('open', () => {
+        clearTimeout(linkTimer);
+        this.onStatus('Connected!');
+        conn.send({ t: 'hello', name, spell, theme, weapon });
+      });
       conn.on('data', (msg) => this.guestReceive(msg));
-      conn.on('close', () => this.lostHost());
-      conn.on('error', () => this.lostHost());
+      conn.on('close', () => { if (stillMine()) this.lostHost(); });
+      conn.on('error', () => { if (stillMine()) this.lostHost(); });
     });
-    this.peer.on('error', (e) => {
-      if (e.type === 'peer-unavailable') this.onStatus('Room not found. Check the code.', true);
+    peer.on('error', (e) => {
+      clearTimeout(signalTimer); clearTimeout(linkTimer);
+      if (!stillMine()) return;
+      if (e.type === 'peer-unavailable') this.onStatus(`Room ${code} not found. Check the code — and the host must stay on the room screen.`, true);
+      else if (e.type === 'network' || e.type === 'server-error' || e.type === 'socket-error') this.onStatus("Can't reach the room server. Check your internet connection and try again.", true);
       else this.onStatus('Network error: ' + e.type, true);
       this.leave(true);
     });

@@ -516,3 +516,7 @@ body.touch #enchant-slot, body.spectating #enchant-slot, body.replaying #enchant
 .screen > :first-child { margin-top: auto; }
 .screen > :last-child { margin-bottom: auto; }
 .screen { scroll-padding-top: 16px; overscroll-behavior: contain; }
+
+.online-tips { max-width: 640px; text-align: center; font-size: 0.82rem; }
+.settings-cols .panel input:not([type]), .settings-cols .panel input[type=password] { width: 170px; }
+#online-status, #lobby-status { max-width: 640px; text-align: center; }

@@ -145,6 +145,17 @@
         <table id="pad-table" class="bind-table"></table>
         <p class="sub">Plug in an Xbox or PlayStation controller and press any button. In menus: D-pad to move, A / ✕ to choose.</p>
       </div>
+      <div class="panel">
+        <h3>Online <span class="sub">(relay server — optional)</span></h3>
+        <p class="sub">If friends get stuck on "connecting to your friend", your networks can't link directly. A <b>TURN relay</b> passes the game through a server instead.
+          Free ones: <b>metered.ca</b> (Open Relay, free 20 GB) or <b>Cloudflare Calls TURN</b>. Sign up, then copy the TURN address, username and password here.
+          Everyone who plays should use the same relay.</p>
+        <label class="set-row">TURN address(es) <input id="turn-urls" placeholder="turn:example.relay.metered.ca:80" /></label>
+        <label class="set-row">Username <input id="turn-user" autocomplete="off" /></label>
+        <label class="set-row">Password <input id="turn-pass" type="password" autocomplete="off" /></label>
+        <div class="menu-buttons horizontal"><button id="turn-save" class="small">Save</button><button id="turn-test" class="small">Test relay</button><button id="turn-clear" class="small">Clear</button></div>
+        <p id="turn-status" class="status"></p>
+      </div>
     </div>
     <div class="menu-buttons horizontal"><button id="settings-back">Back</button></div>
   </div>
@@ -253,6 +264,8 @@
       </div>
     </div>
     <p id="online-status" class="status"></p>
+    <p class="sub online-tips">Tips: the host must stay on the room screen while friends join. If joining gets stuck, try both on the same Wi-Fi,
+      or the host on a phone hotspot, and turn off VPNs. For any network, add a relay in <b>Settings → Online</b>.</p>
     <div class="menu-buttons horizontal"><button id="online-back">Back</button></div>
   </div>
 
