@@ -37,7 +37,11 @@ jobs:
           V="${GITHUB_SHA::8}"
           sed -i "s|href=\"style.css\"|href=\"style.css?v=$V\"|; s|src=\"js/main.js\"|src=\"js/main.js?v=$V\"|" _site/index.html
           sed -i -E "s#(['\"])\./([A-Za-z0-9_]+)\.js\1#\1./\2.js?v=$V\1#g" _site/js/*.js
+          # the same build id in the page and in main.js (main.js reloads on a mismatch)
+          sed -i "s|<meta name=\"build\" content=\"dev\" />|<meta name=\"build\" content=\"$V\" />|" _site/index.html
+          sed -i "s|'%BUILD%'|'$V'|" _site/js/main.js
           grep -c "?v=$V" _site/index.html _site/js/main.js
+          grep -c "$V" _site/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

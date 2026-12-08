@@ -31,6 +31,19 @@ import { ACTION_LABELS, PAD_LAYOUT, keyName } from './input.js';
 
 const $ = (id) => document.getElementById(id);
 
+// ---------------------------------------------------------------- version check
+// Right after an update the website can serve an OLD index.html (cached up to
+// 10 minutes) together with NEW scripts — the new code then can't find new
+// buttons and the page breaks. The deploy stamps the same build id into both;
+// if they differ we reload once with a fresh copy of the page.
+const BUILD = '%BUILD%';
+const PAGE_BUILD = document.querySelector('meta[name="build"]')?.content;
+if (!BUILD.startsWith('%') && PAGE_BUILD !== BUILD && sessionStorage.getItem('stick.reload') !== BUILD) {
+  sessionStorage.setItem('stick.reload', BUILD);
+  location.replace(location.pathname + '?v=' + BUILD + location.hash);
+  await new Promise(() => {});          // stop here: the fresh page is loading
+}
+
 // ---------------------------------------------------------------- create everything
 const game = new Game($('game'));
 const ui = new UI();
