@@ -26,7 +26,11 @@ export class UI {
   // ------------------------------------------------------------ screens
   // Show one menu screen (by id) and hide the others. null = hide all.
   show(id) {
-    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('visible', s.id === id));
+    document.querySelectorAll('.screen').forEach((s) => {
+      const opening = s.id === id && !s.classList.contains('visible');
+      s.classList.toggle('visible', s.id === id);
+      if (opening) s.scrollTop = 0;          // always open a menu at its top
+    });
   }
 
   toast(text) {

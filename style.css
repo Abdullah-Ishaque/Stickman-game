@@ -504,3 +504,15 @@ body.replaying #replay-bar { display: flex; }
 #enchant-slot.nomana #enchant-icon { filter: grayscale(1) brightness(0.5); }
 body.cinematic #enchant-slot { opacity: 0; }
 body.touch #enchant-slot, body.spectating #enchant-slot, body.replaying #enchant-slot { display: none !important; }
+
+/* =============================================================================
+   MENU SCROLLING FIX
+   A flex column with justify-content:center pushes the TOP of a too-tall menu
+   above the screen, where it can't be scrolled to (the room code and the top
+   of the weapon picker disappeared). Instead: start at the top and use auto
+   margins — short menus are still centered, tall ones simply scroll.
+   ============================================================================= */
+.screen { justify-content: flex-start; }
+.screen > :first-child { margin-top: auto; }
+.screen > :last-child { margin-bottom: auto; }
+.screen { scroll-padding-top: 16px; overscroll-behavior: contain; }
