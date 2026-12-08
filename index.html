@@ -148,10 +148,9 @@
         <p class="sub">Plug in an Xbox or PlayStation controller and press any button. In menus: D-pad to move, A / ✕ to choose.</p>
       </div>
       <div class="panel">
-        <h3>Online <span class="sub">(relay server — optional)</span></h3>
-        <p class="sub">If friends get stuck on "connecting to your friend", your networks can't link directly. A <b>TURN relay</b> passes the game through a server instead.
-          Free ones: <b>metered.ca</b> (Open Relay, free 20 GB) or <b>Cloudflare Calls TURN</b>. Sign up, then copy the TURN address, username and password here.
-          Everyone who plays should use the same relay.</p>
+        <h3>Online <span class="sub">(relay server)</span></h3>
+        <p class="sub">The game has a <b>built-in relay</b>: when two players' networks can't connect directly, the game is passed through it automatically.
+          Nothing to set up. Only if you want to use <b>your own</b> TURN relay instead (e.g. your own Metered or Cloudflare account), enter it here — it's tried first.</p>
         <label class="set-row">TURN address(es) <input id="turn-urls" placeholder="turn:example.relay.metered.ca:80" /></label>
         <label class="set-row">Username <input id="turn-user" autocomplete="off" /></label>
         <label class="set-row">Password <input id="turn-pass" type="password" autocomplete="off" /></label>
@@ -267,7 +266,7 @@
     </div>
     <p id="online-status" class="status"></p>
     <p class="sub online-tips">Tips: the host must stay on the room screen while friends join. If joining gets stuck, try both on the same Wi-Fi,
-      or the host on a phone hotspot, and turn off VPNs. For any network, add a relay in <b>Settings → Online</b>.</p>
+      or the host on a phone hotspot, and turn off VPNs. A built-in relay is used automatically when your networks can't connect directly.</p>
     <div class="menu-buttons horizontal"><button id="online-back">Back</button></div>
   </div>
 

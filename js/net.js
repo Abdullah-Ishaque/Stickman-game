@@ -18,6 +18,7 @@
 //   * After a match the host can start a REMATCH with everyone straight away.
 // =============================================================================
 import { CONFIG, SPELL_KEYS, WEAPON_KEYS, ARENA_KEYS, DIFFICULTIES } from './config.js';
+import { BUILTIN_RELAY } from './relay.js';
 import { emptyInput } from './input.js';
 
 const THEMES = ['fire', 'ice', 'lightning'];
@@ -34,21 +35,24 @@ const EDGE_KEYS = ['light', 'heavy', 'dodge', 'cast', 'switchTarget', 'super', '
 // mobile data, school/office Wi-Fi) still can't connect directly — then a TURN
 // RELAY server has to pass the traffic along. Free public relays come and go,
 // so players can also paste their own (Settings -> Online).
-const STUN = ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478'];
-const PUBLIC_TURN = [
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' },
-];
+const STUN = ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478', 'stun:global.stun.twilio.com:3478', BUILTIN_RELAY.stun];
 export function customTurn() {
   try { const t = JSON.parse(localStorage.getItem('stick.turn') || 'null'); return t?.urls ? t : null; } catch { return null; }
 }
-function rtcConfig() {
+// The relays to use: the player's own (Settings -> Online) first, then the game's built-in one
+export function relayServers() {
   const own = customTurn();
-  return { iceServers: [{ urls: STUN }, ...(own ? [{ urls: own.urls.split(/[\s,]+/).filter(Boolean), username: own.username, credential: own.credential }] : []), ...PUBLIC_TURN] };
+  return [
+    ...(own ? [{ urls: own.urls.split(/[\s,]+/).filter(Boolean), username: own.username, credential: own.credential }] : []),
+    { urls: BUILTIN_RELAY.urls, username: BUILTIN_RELAY.username, credential: BUILTIN_RELAY.credential },
+  ];
+}
+function rtcConfig() {
+  return { iceServers: [{ urls: STUN }, ...relayServers()] };
 }
 const SIGNAL_TIMEOUT = 10000;   // ms to reach the PeerJS room server
 const LINK_TIMEOUT = 10000;     // ms to open the direct link to the host (tried twice)
-const NO_LINK_HELP = "Couldn't connect to the host. Your two networks can't link directly (strict router, mobile data or school/office Wi-Fi). Try: both on the same Wi-Fi, the HOST on a different network (e.g. a phone hotspot), turn off VPNs — or add a relay server in Settings → Online.";
+const NO_LINK_HELP = "Couldn't connect to the host, even through the relay. Check that the host is still on the room screen, turn off VPNs, and try again. (If it keeps happening, the free relay may be used up for this month — see Settings → Online.)";
 
 const makeCode = () => Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
 
